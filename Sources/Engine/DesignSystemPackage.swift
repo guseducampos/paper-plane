@@ -74,18 +74,22 @@ public struct DesignSystemPackage: Sendable {
         for module in manifest.modules {
             let sources = Self.sourcesDirectory(of: module, in: root)
             for file in try Self.swiftFiles(in: sources, under: root) {
+                totalBytes += (try file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                guard totalBytes <= Self.maximumSourceBytes else {
+                    throw DesignSystemPackageError(reason: "\(url.path) holds more than \(Self.maximumSourceBytes) bytes of source", issues: [])
+                }
                 let content = try String(contentsOf: file, encoding: .utf8)
-                totalBytes += content.utf8.count
-                guard files.count < Self.maximumFiles, totalBytes <= Self.maximumSourceBytes else {
-                    throw DesignSystemPackageError(reason: "\(url.path) holds more than \(Self.maximumFiles) source files or \(Self.maximumSourceBytes) bytes of source", issues: [])
+                guard files.count < Self.maximumFiles else {
+                    throw DesignSystemPackageError(reason: "\(url.path) holds more than \(Self.maximumFiles) source files", issues: [])
                 }
                 let relative = relativePath(of: file, in: sources)
                 files.append(SourceFile(name: "\(manifest.name)/\(module)/\(relative)", content: content, module: module))
             }
             let resourceFolder = Self.resourcesDirectory(of: module, in: root)
-            guard moduleHasResources(resourceFolder) else { continue }
+            guard FileManager.default.fileExists(atPath: resourceFolder.path) else { continue }
             try Self.requireInside(resourceFolder, root: root)
             try Self.rejectSymbolicLinks(in: resourceFolder)
+            guard moduleHasResources(resourceFolder) else { continue }
             let loaded = try loadModuleResources(module: module, from: resourceFolder, developmentRegion: manifest.defaultLocalization, cacheRoot: cacheRoot)
             issues += loaded.issues.map { PackageResourceIssue(file: "Modules/\(module)/Resources/\($0.file)", reason: $0.reason) }
             resources.append(loaded.resources)
@@ -132,7 +136,18 @@ public struct DesignSystemPackage: Sendable {
 }
 
 public func compileProgram(files: [SourceFile], packages: [DesignSystemPackage], system: SystemVersion? = nil, platform: TargetPlatform = .current) -> CompileResult {
-    compileProgram(files: packages.flatMap(\.files) + files, resources: PackageResourceSet(packages.flatMap(\.resources.modules)), system: system, platform: platform)
+    if let repeated = repeatedModule(in: packages, files: files) {
+        return .rejected([Diagnostic(code: .ambiguous, position: .unknown, item: "module \(repeated), declared by two packages or by a package and the program", alternative: "give each package's modules their own names")])
+    }
+    return compileProgram(files: packages.flatMap(\.files) + files, resources: PackageResourceSet(packages.flatMap(\.resources.modules)), system: system, platform: platform)
+}
+
+private func repeatedModule(in packages: [DesignSystemPackage], files: [SourceFile]) -> String? {
+    var seen = Set(files.compactMap(\.module))
+    for module in packages.flatMap(\.manifest.modules) where !seen.insert(module).inserted {
+        return module
+    }
+    return nil
 }
 
 public func compileProgram(source: String, named name: String = "Program.swift", packages: [DesignSystemPackage], system: SystemVersion? = nil, platform: TargetPlatform = .current) -> CompileResult {

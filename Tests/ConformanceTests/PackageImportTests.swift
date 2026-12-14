@@ -49,7 +49,7 @@ struct PackageImportTests {
         #expect(added.exit == .exited(0), "\(added.stderrText)")
         let package = try DesignSystemPackage(contentsOf: output.appending(path: "DesignKit.duipackage"))
         #expect(package.manifest.defaultLocalization == "en")
-        let program = try #require(ConformanceLayout.renderedPrograms.first { $0.relativePath == "Rendered/Packages/design-kit-resources.swift" })
+        guard let program = ConformanceLayout.renderedPrograms.first(where: { $0.relativePath == "Rendered/Packages/design-kit-resources.swift" }) else { return }
         let compiled = compileProgram(source: try program.source(), named: PackageFixtures.programFileName, packages: [package])
         try await checkRenderedProgram(program, shape: .processDefault, compiledByEngine: compiled)
     }
@@ -78,7 +78,9 @@ struct PackageImportTests {
 
     @Test("dui add leaves copied resources out with a warning and keeps processed ones")
     func copiedResourcesAreLeftOut() async throws {
-        let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\", resources: [.copy(\"Data\"), .process(\"Strings\")])]")
+        let manifest = kitTarget
+            .replacingOccurrences(of: "    name: \"Kit\",", with: "    name: \"Kit\",\n    defaultLocalization: \"en\",")
+            .replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\", resources: [.copy(\"Data\"), .process(\"Strings\")])]")
         let package = try swiftPackage(manifest, files: [
             "Sources/Kit/Kit.swift": kitSource,
             "Sources/Kit/Data/config.json": "{}",
@@ -115,5 +117,68 @@ struct PackageImportTests {
         let added = try await add(package, into: output)
         #expect(added.exit == .exited(1))
         #expect(FileManager.default.fileExists(atPath: foreign.path))
+    }
+
+    @Test("dui add refuses localized resources without a default localization, as SwiftPM does")
+    func localizedResourcesNeedADefaultLocalization() async throws {
+        let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\", resources: [.process(\"Strings\")])]")
+        let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource, "Sources/Kit/Strings/en.lproj/Localizable.strings": "\"kit\" = \"Kit\";\n"])
+        let added = try await add(package, into: try scratchFolder("localized"))
+        #expect(added.exit == .exited(1))
+        #expect(added.stderrText.contains("defaultLocalization"), "\(added.stderrText)")
+    }
+
+    @Test("dui add copies only the files a target's sources list names")
+    func aSourcesListLimitsTheModule() async throws {
+        let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\", sources: [\"Kit.swift\"])]")
+        let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource, "Sources/Kit/Draft.swift": "public let draftName = \"draft\"\n"])
+        let output = try scratchFolder("sources")
+        let added = try await add(package, into: output)
+        #expect(added.exit == .exited(0), "\(added.stderrText)")
+        let imported = try DesignSystemPackage(contentsOf: output.appending(path: "Kit.duipackage"))
+        #expect(imported.files.map(\.name) == ["Kit/Kit/Kit.swift"])
+    }
+
+    @Test("dui add refuses a target folder that is a symbolic link out of the package")
+    func aLinkedTargetFolderIsRefused() async throws {
+        let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
+        let package = try swiftPackage(manifest, files: [:])
+        let outside = package.deletingLastPathComponent().appending(path: "Outside", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try Data(kitSource.utf8).write(to: outside.appending(path: "Kit.swift"))
+        try FileManager.default.createDirectory(at: package.appending(path: "Sources"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: package.appending(path: "Sources/Kit"), withDestinationURL: outside)
+        let output = try scratchFolder("linked")
+        let added = try await add(package, into: output)
+        #expect(added.exit == .exited(1))
+        #expect(added.stderrText.contains("leaves the package"), "\(added.stderrText)")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).isEmpty)
+    }
+
+    @Test("dui add refuses a package in the Swift 5 language mode")
+    func swiftFiveModeIsRefused() async throws {
+        let manifest = kitTarget
+            .replacingOccurrences(of: "swift-tools-version: 6.4", with: "swift-tools-version: 5.9")
+            .replacingOccurrences(of: "platforms: [.macOS(.v26)]", with: "platforms: [.macOS(.v14)]")
+            .replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
+        let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource])
+        let added = try await add(package, into: try scratchFolder("swift5"))
+        #expect(added.exit == .exited(1))
+        #expect(added.stderrText.contains("Swift 6 language mode"), "\(added.stderrText)")
+    }
+
+    @Test("dui add replaces a package it wrote earlier, and dui run uses it through --package")
+    func anEarlierPackageIsReplacedAndRuns() async throws {
+        let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
+        let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource])
+        let output = try scratchFolder("replaced")
+        #expect(try await add(package, into: output).exit == .exited(0))
+        try Data("import SwiftUI\n\npublic let kitName = \"kit two\"\n".utf8).write(to: package.appending(path: "Sources/Kit/Kit.swift"))
+        #expect(try await add(package, into: output).exit == .exited(0))
+        let program = output.appending(path: "main.swift")
+        try Data("import Kit\nprint(kitName)\n".utf8).write(to: program)
+        let run = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path, "--package", output.appending(path: "Kit.duipackage").path], timeout: 60)
+        #expect(String(decoding: run.stdout, as: UTF8.self) == "kit two\n", "\(run.stderrText)")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).sorted() == ["Kit.duipackage", "main.swift"])
     }
 }

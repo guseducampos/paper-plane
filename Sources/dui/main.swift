@@ -23,8 +23,8 @@ func readSource(_ path: String) -> String? {
     return source
 }
 
-func readIncludedFiles(_ inputs: LibraryInputs) -> [SourceFile]? {
-    guard let packages = readPackages(inputs.packages), let modules = readModules(inputs.modules) else { return nil }
+func readIncludedFiles(_ inputs: LibraryInputs, packages: [DesignSystemPackage]) -> [SourceFile]? {
+    guard let modules = readModules(inputs.modules) else { return nil }
     var collected = packages.flatMap(\.files) + modules
     let manager = FileManager.default
     for path in inputs.files {
@@ -59,14 +59,14 @@ func compileInput(_ path: String, includes: LibraryInputs, platform: TargetPlatf
         let (result, timings) = compileProgramTimed(source: entrySource, platform: platform)
         return (result, timings, lines)
     }
-    guard var files = readIncludedFiles(includes) else { return nil }
+    guard let packages = readPackages(includes.packages), var files = readIncludedFiles(includes, packages: packages) else { return nil }
     files.append(SourceFile(name: path, content: entrySource, isLibrary: false))
     var totalLines = 0
     for file in files {
         let rawLines = file.content.split(separator: "\n", omittingEmptySubsequences: false).count
         totalLines += file.content.isEmpty ? 0 : rawLines - (file.content.hasSuffix("\n") ? 1 : 0)
     }
-    guard let resources = readAllResources(includes) else { return nil }
+    guard let resources = readAllResources(includes, packages: packages) else { return nil }
     let (result, timings) = compileProgramTimed(files: files, resources: resources, platform: platform)
     return (result, timings, totalLines)
 }
@@ -186,14 +186,14 @@ func median(_ samples: [Double]) -> Double {
 }
 
 func benchmark(_ path: String, includes: LibraryInputs = LibraryInputs(), engineOnly: Bool = false) -> Int32 {
-    guard let source = readSource(path) else { return 2 }
+    guard let source = readSource(path), let packages = readPackages(includes.packages) else { return 2 }
     var multiFiles: [SourceFile]?
     var lines = 0
     if includes.isEmpty {
         let rawLines = source.split(separator: "\n", omittingEmptySubsequences: false).count
         lines = source.isEmpty ? 0 : rawLines - (source.hasSuffix("\n") ? 1 : 0)
     } else {
-        guard var included = readIncludedFiles(includes) else { return 2 }
+        guard var included = readIncludedFiles(includes, packages: packages) else { return 2 }
         included.append(SourceFile(name: path, content: source, isLibrary: false))
         for file in included {
             let rawLines = file.content.split(separator: "\n", omittingEmptySubsequences: false).count
@@ -201,7 +201,7 @@ func benchmark(_ path: String, includes: LibraryInputs = LibraryInputs(), engine
         }
         multiFiles = included
     }
-    guard let resources = readAllResources(includes) else { return 2 }
+    guard let resources = readAllResources(includes, packages: packages) else { return 2 }
     var compileSamples: [Double] = []
     var compiled: CompiledProgram?
     var parseSamples: [Double] = []
@@ -501,6 +501,10 @@ if arguments.count == 2, arguments[1] == "add" {
         exit(2)
     }
     exit(addPackage(fromSwiftPackage: swiftPackagePath, output: packageOutputPath))
+}
+if swiftPackagePath != nil || packageOutputPath != nil {
+    printError("--spm and --output belong to dui add")
+    exit(2)
 }
 if arguments.count == 5, arguments[1] == "compare-images", let rows = Int(arguments[4]) {
     exit(compareImages(arguments[2], arguments[3], ignoringTopRows: rows))

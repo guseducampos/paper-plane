@@ -88,4 +88,20 @@ struct DesignSystemPackageTests {
         let root = try packageFolder(manifest: kitManifest, files: files)
         #expect(failure { try DesignSystemPackage(contentsOf: root) }?.reason.contains("more than") == true)
     }
+
+    @Test func twoPackagesCannotDeclareOneModule() throws {
+        let first = try DesignSystemPackage(contentsOf: try packageFolder(manifest: kitManifest, files: ["Modules/Kit/Sources/Kit.swift": "public let one = 1\n"]))
+        let second = try DesignSystemPackage(contentsOf: try packageFolder(manifest: kitManifest, files: ["Modules/Kit/Sources/Kit.swift": "public let two = 2\n"]))
+        guard case .rejected(let diagnostics) = compileProgram(source: "import Kit\nprint(one)\n", packages: [first, second]) else {
+            Issue.record("two packages with module Kit compiled together")
+            return
+        }
+        #expect(diagnostics.first?.code == .ambiguous)
+        let resources = ModuleResources(module: "Kit", bundleDirectory: FileManager.default.temporaryDirectory, colors: [:], images: [:])
+        let files = [SourceFile(name: "Kit.swift", content: "public let one = 1\n", module: "Kit"), SourceFile(name: "main.swift", content: "import Kit\nprint(one)\n")]
+        guard case .rejected = compileProgram(files: files, resources: PackageResourceSet([resources, resources])) else {
+            Issue.record("one module's resources given twice compiled")
+            return
+        }
+    }
 }

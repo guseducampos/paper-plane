@@ -7,12 +7,22 @@ struct PackageImportFailure: Error, CustomStringConvertible {
     let description: String
 }
 
+private let knownTargetKeys: Set<String> = ["name", "type", "path", "exclude", "sources", "resources", "dependencies", "settings", "packageAccess"]
+
 private struct ManifestTarget {
     let name: String
     let directory: URL
     let exclude: [String]
+    let sources: [String]?
     let processed: [String]
     let copied: [String]
+}
+
+private struct ImportedPackage {
+    let name: String
+    let defaultLocalization: String?
+    let system: SystemVersion?
+    let targets: [ManifestTarget]
 }
 
 func addPackage(fromSwiftPackage path: String, output: String?) -> Int32 {
@@ -20,7 +30,8 @@ func addPackage(fromSwiftPackage path: String, output: String?) -> Int32 {
     let outputRoot = URL(fileURLWithPath: output ?? FileManager.default.currentDirectoryPath, isDirectory: true).standardizedFileURL
     do {
         let manifest = try dumpPackage(at: packageRoot)
-        let (name, region, targets) = try importedTargets(of: manifest, root: packageRoot)
+        let imported = try importedPackage(from: manifest, root: packageRoot)
+        let (name, region, targets) = (imported.name, imported.defaultLocalization, imported.targets)
         let destination = outputRoot.appending(path: "\(name).\(DesignSystemPackage.fileExtension)", directoryHint: .isDirectory)
         try requireReplaceable(destination)
         let staging = outputRoot.appending(path: ".\(name)-\(UUID().uuidString).\(DesignSystemPackage.fileExtension)", directoryHint: .isDirectory)
@@ -28,6 +39,9 @@ func addPackage(fromSwiftPackage path: String, output: String?) -> Int32 {
         var warnings: [String] = []
         for target in targets {
             warnings += try copyTarget(target, into: staging)
+        }
+        if region == nil, hasLocalizedResources(staging) {
+            throw PackageImportFailure(description: "\(name) has localized resources but no defaultLocalization, which SwiftPM requires")
         }
         let packageManifest = DesignSystemPackageManifest(name: name, defaultLocalization: region, modules: targets.map(\.name))
         let encoder = JSONEncoder()
@@ -38,10 +52,9 @@ func addPackage(fromSwiftPackage path: String, output: String?) -> Int32 {
             printError("warning: \(warning)")
         }
         let package = try DesignSystemPackage(contentsOf: staging)
-        try checkCompiles(package)
-        try? FileManager.default.removeItem(at: destination)
+        try checkCompiles(package, system: imported.system)
         try FileManager.default.createDirectory(at: outputRoot, withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: staging, to: destination)
+        try replace(destination, with: staging, in: outputRoot)
         let colors = package.resources.modules.reduce(0) { $0 + $1.colors.count }
         let images = package.resources.modules.reduce(0) { $0 + $1.images.count }
         print("wrote \(destination.path): \(package.manifest.modules.count) module\(package.manifest.modules.count == 1 ? "" : "s") (\(package.manifest.modules.joined(separator: ", "))), \(package.files.count) source files, \(colors) colors, \(images) images")
@@ -57,21 +70,29 @@ private func dumpPackage(at root: URL) throws -> [String: Any] {
     process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
     process.arguments = ["swift", "package", "dump-package", "--package-path", root.path]
     let output = Pipe()
-    let errors = Pipe()
+    let errorFile = FileManager.default.temporaryDirectory.appending(path: "dui-add-\(UUID().uuidString).stderr")
+    FileManager.default.createFile(atPath: errorFile.path, contents: nil)
+    defer { try? FileManager.default.removeItem(at: errorFile) }
+    let errors = try FileHandle(forWritingTo: errorFile)
     process.standardOutput = output
     process.standardError = errors
     try process.run()
     let data = output.fileHandleForReading.readDataToEndOfFile()
-    let errorText = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     process.waitUntilExit()
+    try? errors.close()
+    let errorText = (try? String(contentsOf: errorFile, encoding: .utf8)) ?? ""
     guard process.terminationStatus == 0, let manifest = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
         throw PackageImportFailure(description: "swift package dump-package failed for \(root.path):\n\(errorText)")
     }
     return manifest
 }
 
-private func importedTargets(of manifest: [String: Any], root: URL) throws -> (String, String?, [ManifestTarget]) {
+private func importedPackage(from manifest: [String: Any], root: URL) throws -> ImportedPackage {
     guard let name = manifest["name"] as? String else { throw PackageImportFailure(description: "the manifest has no name") }
+    guard isPlainName(name) else {
+        throw PackageImportFailure(description: "the package name \(name.debugDescription) is not a plain name of letters, digits and underscores")
+    }
+    try requireSwiftSixMode(manifest, name: name)
     if let dependencies = manifest["dependencies"] as? [Any], !dependencies.isEmpty {
         throw PackageImportFailure(description: "\(name) depends on other packages, which the engine does not load; a design-system package must be self-contained")
     }
@@ -89,7 +110,28 @@ private func importedTargets(of manifest: [String: Any], root: URL) throws -> (S
         pending += try localDependencies(of: target, named: next)
     }
     let imported = try ordered.map { try manifestTarget(byName[$0] ?? [:], named: $0, root: root) }
-    return (name, manifest["defaultLocalization"] as? String, imported)
+    return ImportedPackage(name: name, defaultLocalization: manifest["defaultLocalization"] as? String, system: macOSDeploymentTarget(of: manifest), targets: imported)
+}
+
+private func requireSwiftSixMode(_ manifest: [String: Any], name: String) throws {
+    let tools = ((manifest["toolsVersion"] as? [String: Any])?["_version"] as? String) ?? "0"
+    let major = Int(tools.split(separator: ".").first ?? "") ?? 0
+    let modes = (manifest["swiftLanguageVersions"] as? [Any])?.compactMap { mode -> String? in
+        if let text = mode as? String { return text }
+        return (mode as? [String: Any]).flatMap { $0.keys.first }
+    }
+    let readsAsSwiftSix = modes.map { list in list.contains { $0 == "6" || $0.hasPrefix("v6") || $0.hasPrefix("6") } } ?? (major >= 6)
+    guard readsAsSwiftSix else {
+        throw PackageImportFailure(description: "\(name) is not built in the Swift 6 language mode, which is the only mode the engine reads")
+    }
+}
+
+private func macOSDeploymentTarget(of manifest: [String: Any]) -> SystemVersion? {
+    let platforms = (manifest["platforms"] as? [[String: Any]]) ?? []
+    guard let version = platforms.first(where: { $0["platformName"] as? String == "macos" })?["version"] as? String else { return nil }
+    let parts = version.split(separator: ".").compactMap { Int($0) }
+    guard let major = parts.first else { return nil }
+    return SystemVersion(major, parts.count > 1 ? parts[1] : 0)
 }
 
 private func localDependencies(of target: [String: Any], named name: String) throws -> [String] {
@@ -108,9 +150,13 @@ private func manifestTarget(_ target: [String: Any], named name: String, root: U
     if let settings = target["settings"] as? [Any], !settings.isEmpty {
         throw PackageImportFailure(description: "\(name) has build settings, which change how Swift reads it and which the engine does not apply")
     }
-    let relativePath = target["path"] as? String ?? "Sources/\(name)"
+    if let unknown = target.keys.sorted().first(where: { !knownTargetKeys.contains($0) && !(target[$0] is NSNull) }) {
+        throw PackageImportFailure(description: "\(name) uses the target setting \(unknown), which dui add does not read")
+    }
+    let relativePath = try targetPath(target, named: name, root: root)
     let directory = root.appending(path: relativePath, directoryHint: .isDirectory).standardizedFileURL
-    guard directory.path.hasPrefix(root.path + "/") else {
+    let resolvedRoot = root.resolvingSymlinksInPath().pathComponents
+    guard directory.resolvingSymlinksInPath().pathComponents.starts(with: resolvedRoot), directory.resolvingSymlinksInPath().pathComponents.count > resolvedRoot.count else {
         throw PackageImportFailure(description: "\(name)'s path \(relativePath) leaves the package")
     }
     let resources = (target["resources"] as? [[String: Any]]) ?? []
@@ -121,6 +167,7 @@ private func manifestTarget(_ target: [String: Any], named name: String, root: U
         name: name,
         directory: directory,
         exclude: (target["exclude"] as? [String]) ?? [],
+        sources: target["sources"] as? [String],
         processed: paths(for: "process"),
         copied: paths(for: "copy") + paths(for: "embedInCode")
     )
@@ -151,7 +198,7 @@ private func copyTarget(_ target: ManifestTarget, into staging: URL) throws -> [
             continue
         } else if isInside(relative, any: target.processed) || isAutomaticResource(relative) {
             destination = resources.appending(path: relative)
-        } else if url.pathExtension == "swift" {
+        } else if url.pathExtension == "swift", target.sources.map({ isInside(relative, any: $0) }) ?? true {
             destination = sources.appending(path: relative)
         } else {
             warnings.append("\(target.name)/\(relative) is neither source nor a declared resource; it was left out, as SwiftPM leaves it out")
@@ -183,10 +230,10 @@ private func requireReplaceable(_ destination: URL) throws {
     }
 }
 
-private func checkCompiles(_ package: DesignSystemPackage) throws {
+private func checkCompiles(_ package: DesignSystemPackage, system: SystemVersion?) throws {
     let imports = package.manifest.modules.map { "import \($0)" }.joined(separator: "\n")
     let entry = SourceFile(name: "PackageCheck.swift", content: imports + "\n")
-    guard case .rejected(let diagnostics) = compileProgram(files: [entry], packages: [package]) else { return }
+    guard case .rejected(let diagnostics) = compileProgram(files: [entry], packages: [package], system: system) else { return }
     let lines = diagnostics.map { diagnostic in
         "\(diagnostic.file ?? "?"):\(diagnostic.line):\(diagnostic.column): \(diagnostic.code.rawValue): \(diagnostic.item)\(diagnostic.alternative.map { " (\($0))" } ?? "")"
     }
@@ -197,4 +244,36 @@ private func relativePath(of file: URL, in folder: URL) -> String {
     let fileComponents = file.standardizedFileURL.resolvingSymlinksInPath().pathComponents
     let folderComponents = folder.standardizedFileURL.resolvingSymlinksInPath().pathComponents
     return fileComponents.dropFirst(folderComponents.count).joined(separator: "/")
+}
+
+private func targetPath(_ target: [String: Any], named name: String, root: URL) throws -> String {
+    if let path = target["path"] as? String { return path }
+    let conventional = ["Sources", "Source", "src", "srcs"].map { "\($0)/\(name)" }
+    return conventional.first { FileManager.default.fileExists(atPath: root.appending(path: $0).path) } ?? "Sources/\(name)"
+}
+
+private func isPlainName(_ name: String) -> Bool {
+    !name.isEmpty && name.unicodeScalars.allSatisfy { ($0.isASCII && CharacterSet.alphanumerics.contains($0)) || $0 == "_" || $0 == "-" }
+}
+
+private func hasLocalizedResources(_ staging: URL) -> Bool {
+    let enumerator = FileManager.default.enumerator(at: staging, includingPropertiesForKeys: nil)
+    return enumerator?.contains { ["lproj", "xcstrings"].contains(($0 as? URL)?.pathExtension ?? "") } ?? false
+}
+
+private func replace(_ destination: URL, with staging: URL, in outputRoot: URL) throws {
+    let manager = FileManager.default
+    guard manager.fileExists(atPath: destination.path) else {
+        try manager.moveItem(at: staging, to: destination)
+        return
+    }
+    let previous = outputRoot.appending(path: ".previous-\(UUID().uuidString).\(DesignSystemPackage.fileExtension)", directoryHint: .isDirectory)
+    try manager.moveItem(at: destination, to: previous)
+    do {
+        try manager.moveItem(at: staging, to: destination)
+        try? manager.removeItem(at: previous)
+    } catch {
+        try? manager.moveItem(at: previous, to: destination)
+        throw error
+    }
 }

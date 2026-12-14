@@ -236,6 +236,10 @@ private func compileStages(input: CompilationInput, system: SystemVersion, platf
     case .single(let source):
         parsed = parse(source: source)
     case .multiple(let files, let packageResources):
+        if let repeated = packageResources.moduleNames.firstRepeated {
+            let diagnostic = Diagnostic(code: .ambiguous, position: .unknown, item: "resources of module \(repeated) given twice", alternative: "give each package's modules their own names")
+            return (.rejected([diagnostic]), StageTimings(parse: .zero, resolve: .zero, emit: .zero))
+        }
         parsed = parse(files: files)
         resources = packageResources
     }
@@ -1648,5 +1652,12 @@ extension ProgramSession {
             chrome: chrome,
             takeNativeDismissRequests: { self.takeNativeDismissRequests() }
         )
+    }
+}
+
+private extension Array where Element == String {
+    var firstRepeated: String? {
+        var seen: Set<String> = []
+        return first { !seen.insert($0).inserted }
     }
 }

@@ -66,7 +66,7 @@ func readModuleResources(_ directories: [String]) -> PackageResourceSet? {
     return PackageResourceSet(modules)
 }
 
-func readAllResources(_ inputs: LibraryInputs) -> PackageResourceSet? {
-    guard let packages = readPackages(inputs.packages), let modules = readModuleResources(inputs.modules) else { return nil }
+func readAllResources(_ inputs: LibraryInputs, packages: [DesignSystemPackage]) -> PackageResourceSet? {
+    guard let modules = readModuleResources(inputs.modules) else { return nil }
     return PackageResourceSet(packages.flatMap(\.resources.modules) + modules.modules)
 }
