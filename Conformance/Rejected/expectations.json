@@ -11212,5 +11212,11 @@
     "code": "ambiguous",
     "line": 2,
     "swiftcAccepts": true
+  },
+  {
+    "file": "state-projected-in-an-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 9,
+    "swiftcAccepts": true
   }
 ]

@@ -29,5 +29,5 @@ func readModules(_ directories: [String]) -> [SourceFile]? {
 
 private func swiftFiles(under root: URL) -> [String]? {
     guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey]) else { return nil }
-    return enumerator.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }.map(\.path).sorted()
+    return enumerator.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" && $0.lastPathComponent != "Package.swift" }.map(\.path).sorted()
 }

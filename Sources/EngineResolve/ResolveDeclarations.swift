@@ -1246,10 +1246,11 @@ extension Resolver {
         guard let body = node.body else { return }
         enqueueDeferredBody { [unowned self] in
             initializerSelf = function.selfVariable
+            let firstNewFunction = allFunctions.count
             resolveBody(of: function, statementsOf: body.statements, scope: functionScope)
             if let selfVariable = initializerSelf {
                 InitializationFlow(resolver: self, function: function, structure: structure, selfVariable: selfVariable).run()
-                rejectSelfUsesInStateViewInitializer(function, structure: structure, selfVariable: selfVariable)
+                rejectSelfUsesInStateViewInitializer(function, structure: structure, selfVariable: selfVariable, functionsSince: firstNewFunction)
             }
             initializerSelf = nil
         }

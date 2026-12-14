@@ -184,7 +184,7 @@ public final class ShowcaseHost: ObservableObject {
     public func updateFileContent(_ content: String, at index: Int) {
         guard editableFiles.indices.contains(index) else { return }
         let existing = editableFiles[index]
-        editableFiles[index] = SourceFile(name: existing.name, content: content, isLibrary: existing.isLibrary)
+        editableFiles[index] = existing.withContent(content)
     }
 
     public func recordOpenURL(_ url: URL) {

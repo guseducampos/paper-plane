@@ -181,7 +181,10 @@ extension Resolver {
     }
 
     func protocolTypeReference(_ name: String, specifier: Keyword?, at: Int32) throws -> TypeRef? {
-        guard let program = programProtocols[name] else { return nil }
+        guard let program = visibleProgramProtocol(name) else {
+            if programProtocols[name] != nil { try requireVisibleTopLevelName(name, at: at) }
+            return nil
+        }
         if specifier == .some {
             throw failure(.unsupportedSyntax, at: at, item: "some \(name)", alternative: "write any \(name), or a generic parameter <T: \(name)>")
         }

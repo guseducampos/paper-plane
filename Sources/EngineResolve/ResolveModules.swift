@@ -1,3 +1,4 @@
+import EngineBytecode
 import EngineDiagnostics
 import EngineIR
 import EngineParse
@@ -242,7 +243,10 @@ extension Resolver {
     }
 }
 
-private let reservedModuleNames: Set<String> = ["Swift", "SwiftUI", "SwiftUICore", "Foundation", "Charts", "Observation", "Combine", "CoreGraphics", "CoreLocation", "MapKit", capabilityModuleName]
+private let reservedModuleNames: Set<String> = [
+    "Swift", "SwiftUI", "SwiftUICore", "Foundation", "Charts", "Observation", "Combine", "CoreGraphics", "CoreLocation", "MapKit",
+    "AppKit", "UIKit", "Darwin", "Dispatch", "os", "_Concurrency", programModuleName, capabilityModuleName,
+]
 
 extension Resolver {
     private func rejectReservedModuleNames(_ parsedFiles: [ParsedFile]) {
@@ -260,7 +264,7 @@ extension Resolver {
                 for item in file.tree.statements {
                     guard case .decl(let declaration) = item.item, let node = declaration.as(ImportDeclSyntax.self) else { continue }
                     let imported = text(of: node.path)
-                    if packageModuleNames.contains(imported), imported != module {
+                    if packageModuleNames.contains(imported), imported != module, imports[module]?.contains(where: { $0.module == imported }) != true {
                         imports[module, default: []].append((imported, position(of: node)))
                     }
                 }
@@ -292,6 +296,10 @@ extension Resolver {
             if let hidden = types.lazy.compactMap({ self.nonPublicType(in: $0) }).first {
                 report(.typeMismatch, at: function.position, item: "\(function.name) cannot be public, because its signature uses \(hidden), which is internal to module \(module)", alternative: "make \(hidden) public, or \(function.name) internal")
             }
+        }
+        for (name, origin) in topLevelOrigins.sorted(by: { $0.key < $1.key }) where origin.isPublic {
+            guard let module = module(ofFile: origin.file), let global = mainScope.variables[name], let hidden = nonPublicType(in: global.type) else { continue }
+            report(.typeMismatch, at: origin.position, item: "\(name) cannot be public, because its type uses \(hidden), which is internal to module \(module)", alternative: "make \(hidden) public, or \(name) internal")
         }
         for structure in allStructs where publicNominals.contains(ObjectIdentifier(structure)) {
             guard let file = typeFile[ObjectIdentifier(structure)], let module = module(ofFile: file) else { continue }
@@ -333,15 +341,18 @@ extension Resolver {
 
 extension Resolver {
     private func rejectImportsOfTypesNamedLikeLibraryTypes(_ parsedFiles: [ParsedFile]) {
-        let publicOrigins = topLevelOrigins.filter { $0.value.isPublic && module(ofFile: $0.value.file) != nil }
+        var publicNames: [String: [String]] = [:]
+        for (name, origin) in topLevelOrigins where origin.isPublic {
+            if let module = module(ofFile: origin.file) { publicNames[module, default: []].append(name) }
+        }
         for (index, file) in parsedFiles.enumerated() {
             withFileContext(index) {
+                var checked: Set<String> = []
                 for item in file.tree.statements {
                     guard case .decl(let declaration) = item.item, let node = declaration.as(ImportDeclSyntax.self) else { continue }
                     let imported = text(of: node.path)
-                    guard isPackageModuleImport(imported) else { continue }
-                    let clashing = publicOrigins.filter { module(ofFile: $0.value.file) == imported && isKnownLibraryTypeName($0.key) }.keys.sorted()
-                    guard let name = clashing.first else { continue }
+                    guard isPackageModuleImport(imported), checked.insert(imported).inserted else { continue }
+                    guard let name = (publicNames[imported] ?? []).filter(isKnownLibraryTypeName).min() else { continue }
                     report(
                         .ambiguous,
                         at: position(of: node),
@@ -351,5 +362,13 @@ extension Resolver {
                 }
             }
         }
+    }
+}
+
+extension Resolver {
+    func isReachedThroughAConformance(_ name: String, on type: TypeRef) -> Bool {
+        guard let identity = nominalIdentity(solver.shallow(type)) else { return false }
+        if name == "==" { return equatableDeclarations[identity] != nil }
+        return comparableDeclarations[identity] != nil
     }
 }

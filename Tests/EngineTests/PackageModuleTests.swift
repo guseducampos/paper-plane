@@ -263,3 +263,44 @@ struct PackageSurfaceTests {
         #expect(reports([entry], .unsupportedSyntax, file: "main.swift", line: 9))
     }
 }
+
+@Suite
+struct PackageVisibilityHoleTests {
+    @Test func anInternalProtocolCannotBeNamedFromTheProgram() {
+        let kit = module("Kit", ["Kit.swift": "protocol Styled {\n    var name: String { get }\n}\n\npublic struct Plain: Styled {\n    public let name = \"p\"\n    public init() {}\n}\n"])
+        let entry = SourceFile(name: "main.swift", content: "import Kit\nlet styled: Styled = Plain()\nprint(styled.name)\n")
+        #expect(diagnostics(of: kit + [entry]).contains { $0.file == "main.swift" && $0.line == 2 })
+    }
+
+    @Test func anInternalOperatorCannotBeUsedFromTheProgram() {
+        let kit = module("Kit", ["Kit.swift": "public struct Code {\n    public let raw: Int\n\n    public init(raw: Int) {\n        self.raw = raw\n    }\n\n    static func == (lhs: Code, rhs: Code) -> Bool {\n        lhs.raw % 10 == rhs.raw % 10\n    }\n}\n"])
+        let entry = SourceFile(name: "main.swift", content: "import Kit\nprint(Code(raw: 1) == Code(raw: 11))\n")
+        #expect(diagnostics(of: kit + [entry]).contains { $0.file == "main.swift" && $0.line == 2 })
+    }
+
+    @Test func programBindingsFromPatternsStayHiddenFromPackages() {
+        let kit = module("Kit", ["Kit.swift": "public func reach() -> Int {\n    secret\n}\n"])
+        let guarded = SourceFile(name: "main.swift", content: "import Kit\nguard case let secret? = Optional(5) else { fatalError() }\nprint(reach())\n")
+        #expect(reports(kit + [guarded], .unknownName, file: "Kit/Kit.swift", line: 2))
+        let tupled = SourceFile(name: "main.swift", content: "import Kit\nlet (secret, other) = (5, 6)\nprint(reach(), other)\n")
+        #expect(reports(kit + [tupled], .unknownName, file: "Kit/Kit.swift", line: 2))
+    }
+
+    @Test func aPublicGlobalCannotHaveAnInternalType() {
+        let kit = module("Kit", ["Kit.swift": "struct Hidden {\n    var value = 1\n}\n\npublic let shared = Hidden()\n"])
+        let entry = SourceFile(name: "main.swift", content: "import Kit\nprint(1)\n")
+        #expect(reports(kit + [entry], .typeMismatch, file: "Kit/Kit.swift", line: 5))
+    }
+
+    @Test func manyImportsOfAPackageWithManyPublicNamesCompileQuickly() {
+        let names = (0..<3_000).map { "public func f\($0)() {}\n" }.joined()
+        let kit = module("Kit", ["Kit.swift": names])
+        let imports = String(repeating: "import Kit\n", count: 3_000)
+        let entry = SourceFile(name: "main.swift", content: imports + "f1()\n")
+        let (result, timings) = compileProgramTimed(files: kit + [entry])
+        if case .rejected(let diagnostics) = result {
+            Issue.record("rejected: \(diagnostics.prefix(3))")
+        }
+        #expect(timings.cpuTime < .seconds(1), "\(timings.cpuTime)")
+    }
+}

@@ -57,14 +57,14 @@ extension Resolver {
 }
 
 extension Resolver {
-    func rejectSelfUsesInStateViewInitializer(_ function: FunctionDecl, structure: StructDecl, selfVariable: Variable) {
+    func rejectSelfUsesInStateViewInitializer(_ function: FunctionDecl, structure: StructDecl, selfVariable: Variable, functionsSince firstNew: Int) {
         guard structure.fields.contains(where: \.isStateBox) else { return }
         for statement in function.body {
             for expression in statement.expressions {
                 rejectSelfUses(in: expression, selfVariable: selfVariable)
             }
         }
-        for nested in allFunctions where nested !== function && nested.captures.contains(where: { $0 === selfVariable }) {
+        for nested in allFunctions[min(firstNew, allFunctions.count)...] where nested !== function && nested.captures.contains(where: { $0 === selfVariable }) {
             report(.unsupportedSyntax, at: nested.position, item: "closure capturing self in an initializer of a view with state", alternative: selfUseAlternative)
         }
     }

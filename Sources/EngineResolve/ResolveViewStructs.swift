@@ -267,6 +267,7 @@ extension Resolver {
         }
         recordUse(of: selfVariable)
         let base = Expr(.variable(selfVariable), type: selfVariable.type, position: at)
+        try rejectStateAccessInInitializer(structure.fields[index], of: base, at: at)
         return Expr(.field(base, index), type: structure.fields[index].type, position: at)
     }
 
