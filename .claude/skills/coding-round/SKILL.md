@@ -38,7 +38,7 @@ Change only what the plan needs. If the plan turns out to be wrong, update it an
 |---|---|
 | Anything | `swift test` |
 | Compile stages or VM | Release benchmarks from `Benchmarks/README.md`, compared with its baseline |
-| A rule of Swift behavior | Break the rule on purpose, see a test fail, and restore the code |
+| A rule of Swift behavior, or a new check | Commit or stash the work first, then break the rule on purpose, see a test fail, and restore the code. Restoring a file with `git checkout` discards every uncommitted change in it |
 | `Package.swift` or `Scripts/` | Also build with `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE=1` |
 | `Package.swift`, a public declaration of `Engine`, `EngineSwiftUI` or `DynamicUI`, or `Integration/` | `Scripts/check-standalone.sh`, which builds the outside consumer in an empty build folder |
 | Code under `#if !DEBUG` or release-only storage | `swift test -c release`, then rebuild `dui` cleanly before benchmarking |

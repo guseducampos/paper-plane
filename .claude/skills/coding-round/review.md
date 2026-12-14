@@ -29,6 +29,16 @@ Spend your effort where a mistake costs most. Skip style preferences that no rul
 - **Scope:** runtime or language surface that the goal in `AGENTS.md` does not need.
 - **Tests:** a claimed behavior with no test, or a test that would still pass if the code were wrong.
 
+## Rounds that change tests, scripts or documents
+
+When the diff holds no engine code, the risk list above mostly does not apply. Look for these instead:
+
+- **A check that cannot fail:** an assertion that was already true before the code under test ran, a search that passes when it finds nothing because it looked in the wrong place, or a test whose failure path nothing has exercised.
+- **A timing test tied to the machine:** a threshold measured in one run and applied to another, a limit on wall-clock time that a busy machine or a late timer can exceed with the engine at rest, or a margin under twice the measured value.
+- **A script that damages or misleads:** what it deletes or overwrites and how that path is built, a failing command that does not stop it, and a stop with no message.
+- **A platform assumption:** letter case on a case-insensitive volume, a path or tool that exists only on the author's machine, or network access.
+- **A document that says more than the check does:** scope, folders or cases named in the text that the code does not cover.
+
 ## Report format
 
 Start with the claims table. Then list findings, most severe first. If there are none, say so.

@@ -2,6 +2,7 @@ import Engine
 import EngineBytecode
 import EngineVM
 import Foundation
+import Synchronization
 import Testing
 
 private let repositoryRoot = URL(fileURLWithPath: #filePath)
@@ -1297,27 +1298,114 @@ final class MainThreadGaps {
     var isFinished = false
 }
 
-@MainActor
-func longestMainThreadGap(during work: () async -> Void) async -> Duration {
-    let gaps = MainThreadGaps()
-    let watcher = Task { @MainActor in
-        var last = ContinuousClock.now
-        while !gaps.isFinished {
-            try? await Task.sleep(for: .milliseconds(2))
-            let now = ContinuousClock.now
-            gaps.longest = max(gaps.longest, now - last)
-            gaps.ticks += 1
-            last = now
+struct MainThreadSample {
+    let cpuTime: Duration
+    let isBlocked: Bool
+
+    init?(of thread: thread_act_t) {
+        var info = thread_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                thread_info(thread, thread_flavor_t(THREAD_BASIC_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return nil }
+        cpuTime = .seconds(Int64(info.user_time.seconds) + Int64(info.system_time.seconds))
+            + .microseconds(Int64(info.user_time.microseconds) + Int64(info.system_time.microseconds))
+        isBlocked = info.run_state == TH_STATE_WAITING || info.run_state == TH_STATE_UNINTERRUPTIBLE
+    }
+}
+
+struct MainThreadHold {
+    var isWatching = true
+    var isWaitingForAnAnswer = false
+    var answers = 0
+    var cpuTimeWhenAsked = Duration.zero
+    var blockedSinceAsked = Duration.zero
+    var wasBlockedAtTheLastSample = false
+    var lastSample = ContinuousClock.now
+    var longest = Duration.zero
+}
+
+final class MainThreadWatch: Sendable {
+    private let hold = Mutex(MainThreadHold())
+    private let mainThread: thread_act_t
+
+    @MainActor
+    init() {
+        mainThread = pthread_mach_thread_np(pthread_self())
+        let sampler = Thread { [self] in
+            while sampleAndAsk() {
+                usleep(1_000)
+            }
+        }
+        sampler.qualityOfService = .userInteractive
+        sampler.start()
+    }
+
+    var answers: Int {
+        hold.withLock { $0.answers }
+    }
+
+    func forgetWhatWasMeasured() {
+        hold.withLock { $0.longest = .zero }
+    }
+
+    func stop() -> Duration {
+        hold.withLock {
+            $0.isWatching = false
+            return $0.longest
         }
     }
-    while gaps.ticks < 2 {
+
+    private func sampleAndAsk() -> Bool {
+        guard let sample = MainThreadSample(of: mainThread) else { return false }
+        let now = ContinuousClock.now
+        let next = hold.withLock { hold -> (keepsWatching: Bool, asks: Bool) in
+            guard hold.isWatching else { return (false, false) }
+            defer {
+                hold.wasBlockedAtTheLastSample = sample.isBlocked && hold.isWaitingForAnAnswer
+                hold.lastSample = now
+            }
+            guard hold.isWaitingForAnAnswer else {
+                hold.isWaitingForAnAnswer = true
+                hold.cpuTimeWhenAsked = sample.cpuTime
+                hold.blockedSinceAsked = .zero
+                hold.wasBlockedAtTheLastSample = false
+                return (true, true)
+            }
+            if sample.isBlocked, hold.wasBlockedAtTheLastSample {
+                hold.blockedSinceAsked += now - hold.lastSample
+            }
+            hold.longest = max(hold.longest, hold.blockedSinceAsked + sample.cpuTime - hold.cpuTimeWhenAsked)
+            return (true, false)
+        }
+        if next.asks {
+            DispatchQueue.main.async { [self] in
+                hold.withLock {
+                    $0.isWaitingForAnAnswer = false
+                    $0.answers += 1
+                }
+            }
+        }
+        return next.keepsWatching
+    }
+}
+
+func blockTheCallingThread(for seconds: TimeInterval) {
+    Thread.sleep(forTimeInterval: seconds)
+}
+
+@MainActor
+func longestMainThreadGap(during work: () async -> Void) async -> Duration {
+    let watch = MainThreadWatch()
+    while watch.answers < 2 {
         try? await Task.sleep(for: .milliseconds(1))
     }
-    gaps.longest = .zero
+    watch.forgetWhatWasMeasured()
     await work()
-    gaps.isFinished = true
-    await watcher.value
-    return gaps.longest
+    return watch.stop()
 }
 
 let longGapLimit = Duration.milliseconds(40)
@@ -1428,6 +1516,28 @@ extension OneAtATimeOnTheMainActor {
 @MainActor
 @Suite(.serialized)
 struct MainThreadTests {
+    @Test func theGapMeasureCountsTimeTheMainThreadComputes() async {
+        let gap = await longestMainThreadGap {
+            let started = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            while clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - started < 120_000_000 {}
+        }
+        #expect(gap > .milliseconds(80), "120 ms of computing on the main thread measured as \(gap)")
+    }
+
+    @Test func theGapMeasureCountsTimeTheMainThreadIsBlocked() async {
+        let gap = await longestMainThreadGap {
+            blockTheCallingThread(for: 0.3)
+        }
+        #expect(gap > .milliseconds(80), "300 ms blocked on the main thread measured as \(gap)")
+    }
+
+    @Test func theGapMeasureLeavesOutTimeTheMainThreadIsFree() async {
+        let gap = await longestMainThreadGap {
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        #expect(gap < longGapLimit, "an idle main thread measured as held for \(gap)")
+    }
+
     @Test func aLongActionLeavesTheMainThreadFree() async throws {
         let count = try #require(await spinCount(lasting: .milliseconds(300)))
         let running = try #require(session(longSpinProgram(count), eventSteps: eventSteps(forSpinning: count)))
@@ -1872,7 +1982,7 @@ struct MainThreadTests {
 
     @Test func aBodyFormattingAtTheLargestPrecisionInALoopStopsAtTheStepLimit() throws {
         func outcome(precision: Int) throws -> (ViewOutcome, Duration) {
-            let start = ContinuousClock.now
+            let cpuTimeAtStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             let running = try #require(session("""
             import SwiftUI
 
@@ -1886,7 +1996,7 @@ struct MainThreadTests {
                 }
             }
             """, limits: ResourceLimits(maximumSteps: 100_000_000)))
-            let result = (running.outcome, start.duration(to: .now))
+            let result = (running.outcome, Duration.nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuTimeAtStart)))
             _ = running.close()
             return result
         }
@@ -1897,7 +2007,7 @@ struct MainThreadTests {
         }
         let expensive = try outcome(precision: 10_000)
         #expect(trapReason(expensive.0) == TrapReason.stepLimitExceeded.message)
-        #expect(expensive.1 < .seconds(3), "50,000 formats at precision 10,000 ran for \(expensive.1)")
+        #expect(expensive.1 < .seconds(3), "50,000 formats at precision 10,000 computed for \(expensive.1)")
     }
 
     @Test func aCancelledTaskLoopingOnSleepLeavesTheMainThreadFree() async throws {
@@ -2096,16 +2206,24 @@ struct MainThreadTests {
             _ = await running.handle(batch, slice: .seconds(10))
             fastest = min(fastest, ContinuousClock.now - start)
         }
-        let slice = fastest * 3 / 2
+        let slice = fastest * 8
+        let batchesQueued = 64
         try await Task.sleep(for: .milliseconds(50))
-        _ = await running.handle(batch, slice: slice)
         let marker = MainThreadGaps()
-        let second = Task { @MainActor in
-            _ = await running.handle(batch, slice: slice)
-            return marker.isFinished
+        let queued = Task { @MainActor in
+            var handled = 0
+            while handled < batchesQueued, !marker.isFinished {
+                _ = await running.handle(batch, slice: slice)
+                handled += 1
+            }
+            return handled
         }
         Task { @MainActor in marker.isFinished = true }
-        #expect(await second.value, "the second batch took a slice of its own without resting")
+        let handledBeforeResting = await queued.value
+        #expect(
+            handledBeforeResting < batchesQueued,
+            "\(batchesQueued) batches queued in one turn, each about an eighth of the slice, never rested, so each took a slice of its own"
+        )
         #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
