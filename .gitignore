@@ -2,4 +2,5 @@
 .swiftpm/
 Package.resolved
 Vendor/
+.claude/settings.local.json
 .DS_Store

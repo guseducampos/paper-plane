@@ -11,6 +11,9 @@ private let documentedFolders = ["Sources", "Tests", "Scripts", "Conformance", "
 private let namedRoots = ["Sources", "Tests", "Scripts", "Conformance", "Docs", "Benchmarks", "Examples", "Integration", ".claude"]
 private let foldersOfFetchedOrBuiltFiles: Set<String> = [".build", "vendor"]
 private let pathsMadeByScripts: Set<String> = ["Benchmarks/web/vendor"]
+private let commandsThatBuildThisPackage = ["swift build", "swift run", "swift test"]
+private let waysAScriptChoosesItsSwiftSyntaxMode = ["swiftsyntax-mode.sh", "ios-common.sh", "unset DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS"]
+private let scriptsThatNeverBuildThisPackage: Set<String> = ["build-swiftsyntax-frameworks.sh", "bench-suite.sh"]
 private let pathCharacters = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./+-")
 private let wrappingPunctuation = Set("\"'(),;")
 
@@ -154,6 +157,15 @@ private func relativePath(of url: URL) -> String? {
     return path.hasPrefix(prefix) ? String(path.dropFirst(prefix.count)) : nil
 }
 
+private func scriptsThatBuildWithoutChoosingASwiftSyntaxMode(_ scripts: [String: String]) -> [String] {
+    scripts.filter { name, text in
+        !scriptsThatNeverBuildThisPackage.contains(name)
+            && commandsThatBuildThisPackage.contains(where: text.contains)
+            && !waysAScriptChoosesItsSwiftSyntaxMode.contains(where: text.contains)
+    }
+    .keys.sorted()
+}
+
 @Test func theDocumentScannerReadsLinksPathsAndHeadings() {
     let parsed = MarkdownDocument("""
         # Check a `change`
@@ -232,4 +244,28 @@ private func relativePath(of url: URL) -> String? {
             #expect(files.exists("\(folder)/\(target.lastPathComponent)/README.md"), "\(folder)/\(target.lastPathComponent) has no README.md")
         }
     }
+}
+
+@Test func aScriptThatBuildsWithoutChoosingItsSwiftSyntaxModeIsReported() {
+    let reported = scriptsThatBuildWithoutChoosingASwiftSyntaxMode([
+        "plain.sh": "cd repo\nswift build -c release",
+        "helper.sh": "source Scripts/swiftsyntax-mode.sh \"$PWD\"\nswift test",
+        "simulator.sh": "source \"$(dirname \"$0\")/ios-common.sh\"\nswift build",
+        "consumer.sh": "unset DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS\nswift run Headless",
+        "quiet.sh": "echo done",
+        "bench-suite.sh": "echo 'Build with swift build -c release'",
+    ])
+    #expect(reported == ["plain.sh"])
+}
+
+@Test func everyScriptThatBuildsThePackageChoosesItsSwiftSyntaxMode() throws {
+    let folder = repositoryRoot.appending(path: "Scripts")
+    var scripts: [String: String] = [:]
+    for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) where name.hasSuffix(".sh") {
+        scripts[name] = try String(contentsOf: folder.appending(path: name), encoding: .utf8)
+    }
+    #expect(scripts.count > 5)
+    #expect(scriptsThatNeverBuildThisPackage.isSubset(of: scripts.keys))
+    let reported = scriptsThatBuildWithoutChoosingASwiftSyntaxMode(scripts)
+    #expect(reported.isEmpty, "\(reported.joined(separator: ", ")) build the package without loading Scripts/swiftsyntax-mode.sh")
 }

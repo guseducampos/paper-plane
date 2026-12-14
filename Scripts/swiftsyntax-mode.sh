@@ -1,5 +1,5 @@
 swiftSyntaxVersion=$(sed -n 's/^let swiftSyntaxVersion = "\(.*\)"$/\1/p' "$1/Package.swift")
-if [ -n "${DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS:-}" ]; then
+if [ -n "${DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS+set}" ]; then
     echo "SwiftSyntax: prebuilt frameworks, as DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS asks" >&2
 elif [ -n "$swiftSyntaxVersion" ] && [ -d "$1/Vendor/SwiftSyntax/$swiftSyntaxVersion" ]; then
     export DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS=1
