@@ -122,7 +122,7 @@ Before granting a program both location and network, a host must decide that the
 
 ## SwiftSyntax frameworks
 
-SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds it once into static XCFrameworks under the gitignored `Vendor/SwiftSyntax/<version>`, with a macOS, an iOS simulator and an iOS device slice. `Package.swift` consumes them as binary targets. Setting `DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE` uses the pinned source package instead.
+SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds it once into static XCFrameworks under the gitignored `Vendor/SwiftSyntax/<version>`, with a macOS, an iOS simulator and an iOS device slice. `Package.swift` consumes them as binary targets when `DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS` is set. Without it the package uses the pinned source package, which is what a clone and a package that depends on this one get.
 
 ## Decisions that shape everything
 

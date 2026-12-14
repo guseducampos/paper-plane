@@ -13,7 +13,7 @@ let syntaxModules = [
     "_SwiftSyntaxCShims",
 ]
 
-let usesVendoredFrameworks = ProcessInfo.processInfo.environment["DYNAMIC_UI_SWIFTSYNTAX_FROM_SOURCE"] == nil
+let usesVendoredFrameworks = ProcessInfo.processInfo.environment["DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS"] != nil
 
 let syntaxDependencies: [Target.Dependency] = usesVendoredFrameworks
     ? syntaxModules.map { .byName(name: $0) }

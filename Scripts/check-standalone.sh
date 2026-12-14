@@ -2,6 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+unset DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS
 
 package=Integration/Standalone
 scratch=$PWD/.build/standalone-check

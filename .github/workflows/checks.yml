@@ -1,0 +1,48 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - name: Select the newest Xcode 27
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
+      - name: Name the compiler
+        id: toolchain
+        run: |
+          swift --version
+          echo "compiler=$(swift --version 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Check the outside consumer, built from source
+        run: Scripts/check-standalone.sh
+      - name: Restore the SwiftSyntax frameworks
+        id: frameworks
+        uses: actions/cache@v4
+        with:
+          path: Vendor/SwiftSyntax
+          key: swiftsyntax-${{ steps.toolchain.outputs.compiler }}-${{ hashFiles('Package.swift', 'Scripts/build-swiftsyntax-frameworks.sh') }}
+      - name: Build the SwiftSyntax frameworks
+        if: steps.frameworks.outputs.cache-hit != 'true'
+        run: Scripts/build-swiftsyntax-frameworks.sh
+      - name: Build the package and its tests
+        env:
+          DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS: "1"
+        run: swift build --build-tests
+      - name: Run the engine tests
+        env:
+          DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS: "1"
+        run: swift test --skip-build --filter EngineTests

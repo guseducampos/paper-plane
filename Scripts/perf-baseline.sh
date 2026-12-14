@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT/Scripts/swiftsyntax-mode.sh" "$ROOT"
 OUT="$ROOT/.build/perf"
 PERF="$ROOT/Scripts/perf"
 RUNS="${PERF_RUNS:-7}"

@@ -1,6 +1,7 @@
 #!/bin/bash
 set -u
 cd "$(dirname "$0")/.."
+source Scripts/swiftsyntax-mode.sh "$PWD"
 dui=${DUI:-.build/debug/dui}
 platform=${1:-macos}
 [ -x "$dui" ] || swift build --product dui >/dev/null || exit 1

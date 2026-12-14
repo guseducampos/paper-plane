@@ -3,6 +3,7 @@ set -euo pipefail
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 readonly REPO_ROOT
+source "$REPO_ROOT/Scripts/swiftsyntax-mode.sh" "$REPO_ROOT"
 readonly BUNDLE_ID=org.dynamicui.host
 readonly IOS_SCRATCH="$REPO_ROOT/.build/ios"
 readonly IOS_CONFIGURATION=${DUI_IOS_CONFIGURATION:-release}
