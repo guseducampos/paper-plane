@@ -1603,6 +1603,15 @@ public struct LeakReport: Sendable, Equatable {
 
 public func measureLeaks(source: String) -> LeakReport? {
     guard case .compiled(let compiled) = compileProgram(source: source) else { return nil }
+    return measureLeaks(compiled)
+}
+
+public func measureLeaks(files: [SourceFile]) -> LeakReport? {
+    guard case .compiled(let compiled) = compileProgram(files: files) else { return nil }
+    return measureLeaks(compiled)
+}
+
+private func measureLeaks(_ compiled: CompiledProgram) -> LeakReport? {
     let machine = Machine(program: compiled.program)
     _ = machine.run()
     machine.releaseAllValues()

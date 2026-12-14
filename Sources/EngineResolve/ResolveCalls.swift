@@ -63,7 +63,7 @@ extension Resolver {
 
     private func specializedCall(_ node: GenericSpecializationExprSyntax, _ callArguments: CallArguments, expected: TypeRef?, at: Int32) throws -> Expr {
         let name = text(of: node.expression)
-        if genericDeclarations[name] != nil {
+        if visibleGenericDeclaration(name) != nil {
             let specialized = try specializedType(name, node.genericArgumentClause, at: at)
             return try namedCall(typeName(of: specialized), callArguments, expected: expected, at: at)
         }
@@ -98,7 +98,7 @@ extension Resolver {
         if isMixedViewName(name) {
             return try mixedViewInitializer(name, callArguments, at: at) { try structInitializer($0, callArguments, at: at) }
         }
-        if genericDeclarations[name] != nil, lookup(name) == nil {
+        if visibleGenericDeclaration(name) != nil, lookup(name) == nil {
             guard let specialized = expectedSpecialization(of: name, expected) else {
                 throw missingTypeArguments(name, at: at)
             }
@@ -166,7 +166,7 @@ extension Resolver {
             if name == "URL" { recordLiteralURL(callArguments) }
             return call
         }
-        if let template = genericGlobalFunctions[name] {
+        if let template = visibleGenericGlobalFunction(name) {
             return try genericGlobalCall(template, callArguments, expected: expected, at: at)
         }
         if let overloads = visibleGlobalFunctions(name) {
@@ -342,6 +342,7 @@ extension Resolver {
                let failure = selfMemberInClassInitializer(name, of: storage, at: at) {
                 throw failure
             }
+            try requireVisibleTopLevelName(name, at: at)
             throw failure(.unknownName, at: at, item: name, alternative: unknownNameAlternative(name))
         }
     }
@@ -401,6 +402,7 @@ extension Resolver {
         try requireAccess(
             isPrivate: function.isPrivate || usesPrivateMemberwise,
             isFileprivate: (function.isBelowInternalAccess && !function.isPrivate) || usesFileprivateMemberwise,
+            isPublic: !isMemberwise && function.isPublic,
             declaredIn: isMemberwise ? typeFile[ObjectIdentifier(structure)] : functionFile[ObjectIdentifier(function)],
             in: .structure(structure),
             "\(structure.name).init",

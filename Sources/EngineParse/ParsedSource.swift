@@ -10,13 +10,15 @@ public struct ParsedFile {
     public let tree: SourceFileSyntax
     public let baseOffset: Int32
     public let isLibrary: Bool
+    public let module: String?
 
-    public init(name: String?, source: String, tree: SourceFileSyntax, baseOffset: Int32, isLibrary: Bool) {
+    public init(name: String?, source: String, tree: SourceFileSyntax, baseOffset: Int32, isLibrary: Bool, module: String? = nil) {
         self.name = name
         self.source = source
         self.tree = tree
         self.baseOffset = baseOffset
         self.isLibrary = isLibrary
+        self.module = module
     }
 }
 
@@ -320,7 +322,7 @@ public func parse(files input: [SourceFile]) -> ParsedSource {
     for file in input {
         var content = file.content
         content.makeContiguousUTF8()
-        contiguous.append(SourceFile(name: file.name, content: content, isLibrary: file.isLibrary))
+        contiguous.append(file.withContent(content))
     }
     let map = SourceMap(files: contiguous)
     var parsedFiles: [ParsedFile] = []
@@ -328,7 +330,7 @@ public func parse(files input: [SourceFile]) -> ParsedSource {
     var diagnostics: [EngineDiagnostics.Diagnostic] = []
     for (index, file) in contiguous.enumerated() {
         let baseOffset = map.baseOffset(ofFile: index)
-        let parsed = parseUnit(name: file.name, source: file.content, baseOffset: baseOffset, isLibrary: file.isLibrary, map: map)
+        let parsed = parseUnit(name: file.name, source: file.content, baseOffset: baseOffset, isLibrary: file.isLibrary, module: file.module, map: map)
         parsedFiles.append(parsed.file)
         diagnostics.append(contentsOf: parsed.diagnostics)
     }
@@ -347,15 +349,16 @@ private func parseUnit(
     source: String,
     baseOffset: Int32,
     isLibrary: Bool,
+    module: String? = nil,
     map: SourceMap
 ) -> (file: ParsedFile, diagnostics: [EngineDiagnostics.Diagnostic]) {
     if let rejected = rejection(of: source, map: map, baseOffset: baseOffset) {
-        let empty = ParsedFile(name: name, source: "", tree: Parser.parse(source: ""), baseOffset: baseOffset, isLibrary: isLibrary)
+        let empty = ParsedFile(name: name, source: "", tree: Parser.parse(source: ""), baseOffset: baseOffset, isLibrary: isLibrary, module: module)
         return (empty, [rejected])
     }
     var utf8Source = source
     let tree = utf8Source.withUTF8 { Parser.parse(source: $0, maximumNestingLevel: maximumNestingLevel) }
-    let file = ParsedFile(name: name, source: source, tree: tree, baseOffset: baseOffset, isLibrary: isLibrary)
+    let file = ParsedFile(name: name, source: source, tree: tree, baseOffset: baseOffset, isLibrary: isLibrary, module: module)
     if let tooDeep = offsetBeyondDepthLimit(in: Syntax(tree).raw) {
         let diagnostic = EngineDiagnostics.Diagnostic(
             code: .unsupportedSyntax,

@@ -1020,12 +1020,6 @@
     "swiftcAccepts": true
   },
   {
-    "file": "state-with-an-explicit-initializer.swift",
-    "code": "unsupportedSyntax",
-    "line": 6,
-    "swiftcAccepts": true
-  },
-  {
     "file": "state-view-created-by-the-program.swift",
     "code": "unsupportedSyntax",
     "line": 11,
@@ -1276,12 +1270,6 @@
     "code": "unsupportedSyntax",
     "line": 4,
     "swiftcAccepts": false
-  },
-  {
-    "file": "binding-with-an-initializer-in-the-view.swift",
-    "code": "unsupportedSyntax",
-    "line": 5,
-    "swiftcAccepts": true
   },
   {
     "file": "binding-in-a-plain-struct.swift",
@@ -11079,6 +11067,120 @@
     "file": "gesture-global-coordinate-space.swift",
     "code": "unsupportedMember",
     "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-read-in-an-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-storage-assigned-in-an-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "state-written-in-an-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-written-through-in-an-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "binding-storage-read-in-an-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 8,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "binding-not-assigned-in-an-initializer.swift",
+    "code": "unsupportedSyntax",
+    "line": 7,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-internal-function.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-internal-global.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-internal-static.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-internal-field.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-internal-method.swift",
+    "code": "unsupportedMember",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-memberwise-initializer.swift",
+    "code": "unsupportedMember",
+    "line": 3,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-internal-color.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-internal-view.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-internal-view-method.swift",
+    "code": "unsupportedMember",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "package-name-redeclared.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "package-internal-name-redeclared.swift",
+    "code": "ambiguous",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "package-type-extended.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "package-protocol-adopted.swift",
+    "code": "unsupportedSyntax",
+    "line": 3,
     "swiftcAccepts": true
   }
 ]

@@ -45,6 +45,7 @@ public final class FunctionDecl {
     public var selfReference: Variable?
     public var isPrivate = false
     public var isBelowInternalAccess = false
+    public var isPublic = false
     public var isThrowing = false
     public var isAsync = false
     public var deferCount = 0

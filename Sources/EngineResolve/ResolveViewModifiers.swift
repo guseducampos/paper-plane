@@ -121,7 +121,12 @@ extension Resolver {
     }
 
     func viewExtensionCall(_ name: String, receiver: Expr, call: FunctionCallExprSyntax, at: Int32) throws -> Expr? {
-        guard let candidates = viewExtensionMethods[name], !candidates.isEmpty else { return nil }
+        guard let declared = viewExtensionMethods[name], !declared.isEmpty else { return nil }
+        let candidates = declared.filter(isVisibleMember)
+        guard !candidates.isEmpty else {
+            try requireModuleAccess(declaredIn: functionFile[ObjectIdentifier(declared[0])], isPublic: false, name, at: at)
+            return nil
+        }
         let callArguments = try arguments(of: call)
         let function = try selectOverload(candidates, callArguments, name: name, at: at)
         recordReachedView(.viewMethod(function))

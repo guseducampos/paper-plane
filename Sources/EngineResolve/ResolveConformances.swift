@@ -117,6 +117,7 @@ extension Resolver {
             }
             let isFirstOfOwn = !isExtension && index == 0
             if programProtocols[name] != nil {
+                if rejectsConformanceAcrossModules(to: name, at: position(of: inherited.type)) { continue }
                 found.programProtocols.append((name, position(of: inherited.type)))
                 continue
             }

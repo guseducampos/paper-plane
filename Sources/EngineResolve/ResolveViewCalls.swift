@@ -190,6 +190,7 @@ extension Resolver {
             if chartsTypeNames.contains(name) {
                 throw failure(.unknownName, at: at, item: name, alternative: "import Charts")
             }
+            try requireVisibleTopLevelName(name, at: at)
             throw failure(.unsupportedType, at: at, item: "view \(name)", alternative: capabilityNameAlternative(name))
         }
         if name == "Button", isInsideButton {

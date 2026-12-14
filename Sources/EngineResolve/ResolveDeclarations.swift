@@ -180,6 +180,9 @@ extension Resolver {
         let isFilePrivate = isPrivate || modifiers.map { hasModifier("fileprivate", $0) } == true
         register(declared, named: registeredName, in: outer, private: isPrivate, filePrivate: isFilePrivate)
         typeFile[identity] = currentFileIndex
+        if modifiers.map(isPublicAccess) == true {
+            publicNominals.insert(identity)
+        }
         nominalDeclarations[identity] = declaration
         nominalTypesBySyntax[declaration.id] = declared
         nominals.append(NominalSyntax(node: declaration, type: declared, name: simpleName))
@@ -646,6 +649,7 @@ extension Resolver {
         let at = position(of: node)
         let function = FunctionDecl(name: node.name.text, position: at)
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
+        function.isPublic = isPublicAccess(node.modifiers)
         let isBuilder = isViewBuilderAttribute(node.attributes)
         let erased = erasableViewFunctionParameters(node)
         rejectFunctionFeatures(node, at: at, allowsViewBuilder: isBuilder, isSpecialized: erased != nil)
@@ -800,6 +804,7 @@ extension Resolver {
     private func applyAccess(_ modifiers: DeclModifierListSyntax, to function: FunctionDecl) {
         function.isPrivate = hasModifier("private", modifiers)
         function.isBelowInternalAccess = function.isPrivate || hasModifier("fileprivate", modifiers)
+        function.isPublic = isPublicAccess(modifiers)
         functionFile[ObjectIdentifier(function)] = currentFileIndex
     }
 
@@ -1215,9 +1220,6 @@ extension Resolver {
         rejectUnsupportedModifiers(node.modifiers, allowing: [])
         if node.signature.effectSpecifiers?.asyncSpecifier != nil || !node.attributes.isEmpty || node.genericParameterClause != nil {
             report(.unsupportedSyntax, at: at, item: "initializer with effects, attributes or generics")
-        }
-        if structure.fields.contains(where: \.isStateBox) {
-            report(.unsupportedSyntax, at: at, item: "initializer in a view with @State or @Binding")
         }
         let function = FunctionDecl(name: "init", position: at)
         effectSpecifiers(node.signature.effectSpecifiers, of: function)

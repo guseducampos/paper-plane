@@ -164,7 +164,7 @@ run_benchmarks() {
 prepare_results() {
     rm -rf "$RESULTS"
     mkdir -p "$RESULTS/check" "$SCREENSHOTS" "$EXAMPLE_SCREENSHOTS"
-    (cd "$REPO_ROOT" && find Conformance/Accepted -name '*.swift' | sort) > "$RESULTS/accepted.txt"
+    (cd "$REPO_ROOT" && find Conformance/Accepted -name '*.swift' -not -path 'Conformance/Accepted/packages/*' | sort) > "$RESULTS/accepted.txt"
 }
 
 start_device() {

@@ -125,6 +125,12 @@ extension Resolver {
             specializationLimitReached = true
             throw failure(.unsupportedSyntax, at: at, item: "more than \(maximumGenericSpecializations) uses of generic types with different type arguments", alternative: "use fewer combinations of type arguments")
         }
+        return try withFileContext(fileIndex(of: declaration)) {
+            try declareSpecialization(of: name, declaration, parameters: parameters, arguments: arguments, key: key, lookupKey: lookupKey)
+        }
+    }
+
+    private func declareSpecialization(of name: String, _ declaration: DeclSyntax, parameters: [String], arguments: [TypeRef], key: String, lookupKey: String) throws -> TypeRef {
         guard let type = declareNominal(declaration, named: key, registeredAs: lookupKey, outer: nil, declaredTypes: declaredTypeNames, generics: false),
               let identity = nominalIdentity(type) else { throw ResolveAbort() }
         specializationsByKey[lookupKey] = type

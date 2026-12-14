@@ -8,5 +8,5 @@ struct Row: View {
 }
 
 struct ContentView: View {
-    var body: some View { Text("a") }
+    var body: some View { Row(value: .constant(1)) }
 }

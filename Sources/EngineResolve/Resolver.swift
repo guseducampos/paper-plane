@@ -133,6 +133,9 @@ final class Resolver {
     let rootFileIndex: [SyntaxIdentifier: Int]
     let fileScopes: [Scope]
     var fileImports: [Set<String>]
+    let packageModuleNames: Set<String>
+    var topLevelOrigins: [String: TopLevelOrigin] = [:]
+    var publicNominals: Set<ObjectIdentifier> = []
     var currentFileIndex = 0
     var anyFileImportsSwiftUI = false
     var anyFileImportsCharts = false
@@ -433,6 +436,7 @@ final class Resolver {
             self.fileScopes = [mainScope]
         }
         self.fileImports = Array(repeating: [], count: max(parsed.files.count, 1))
+        self.packageModuleNames = Set(parsed.files.compactMap(\.module))
         main = FunctionDecl(name: "main", position: 0)
         scope = mainScope
         currentFunction = main
@@ -481,7 +485,7 @@ final class Resolver {
             return globalFunctions[name]
         }
         let local = privateTopLevelFunctionsByFile[currentFileIndex]?[name]
-        let shared = globalFunctions[name]
+        let shared = isHiddenTopLevelName(name) ? nil : globalFunctions[name]
         if let local, let shared { return local + shared }
         return local ?? shared
     }
@@ -489,6 +493,7 @@ final class Resolver {
     func run(_ parsed: ParsedSource) -> ResolvedProgram? {
         findSwiftUIImports(in: files)
         usesSelection = anyFileImportsSwiftUI && programUsesSelection
+        collectModuleOrigins(files)
         collectDeclarations(files)
         _ = anyError
         if anyFileImportsCapabilities {
@@ -614,7 +619,7 @@ final class Resolver {
     func lookup(_ name: String) -> NameLookup? {
         var current: Scope? = scope
         while let candidate = current {
-            if let variable = candidate.variables[name] {
+            if let variable = candidate.variables[name], candidate !== mainScope || !isHiddenTopLevelName(name) {
                 return .variable(variable)
             }
             if let alias = candidate.aliases[name] {
@@ -624,6 +629,9 @@ final class Resolver {
                 return .valueAlias(alias)
             }
             if let selfVariable = candidate.selfVariable, hasMember(name, on: selfVariable.type) {
+                return .selfMember(selfVariable, selfVariable.type)
+            }
+            if let selfVariable = candidate.selfVariable, selfVariable === initializerSelf, isStateStorageName(name, of: selfVariable.type) {
                 return .selfMember(selfVariable, selfVariable.type)
             }
             if let selfVariable = candidate.selfVariable, hasTypeMember(name, on: selfVariable.type) {

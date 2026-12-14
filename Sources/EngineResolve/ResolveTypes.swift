@@ -47,7 +47,7 @@ extension Resolver {
             return openSomeView()
         case .someOrAnyType(let node) where node.someOrAnySpecifier.tokenKind == .keyword(.any) && text(of: node.constraint) == "Error":
             return anyErrorType
-        case .someOrAnyType(let node) where programProtocols[text(of: node.constraint)] != nil && nominalType(named: text(of: node.constraint)) == nil:
+        case .someOrAnyType(let node) where visibleProgramProtocol(text(of: node.constraint)) != nil && nominalType(named: text(of: node.constraint)) == nil:
             let keyword: Keyword? = if case .keyword(let value) = node.someOrAnySpecifier.tokenKind { value } else { nil }
             return try protocolTypeReference(text(of: node.constraint), specifier: keyword, at: position(of: node)) ?? anyErrorType
         case .tupleType(let node):
@@ -73,10 +73,10 @@ extension Resolver {
             try requireErasablePosition(TypeSyntax(node), type: substituted)
             return substituted
         }
-        if let clause = node.genericArgumentClause, genericDeclarations[name] != nil {
+        if let clause = node.genericArgumentClause, visibleGenericDeclaration(name) != nil {
             return try specializedType(name, clause, at: at)
         }
-        if node.genericArgumentClause == nil, genericDeclarations[name] != nil {
+        if node.genericArgumentClause == nil, visibleGenericDeclaration(name) != nil {
             throw missingTypeArguments(name, at: at)
         }
         if let arguments = node.genericArgumentClause?.arguments {

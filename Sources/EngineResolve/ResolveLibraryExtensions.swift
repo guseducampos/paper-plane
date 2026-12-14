@@ -242,7 +242,7 @@ extension Resolver {
         if let base = try implicitLibraryMemberBase(name, at: at) {
             return base
         }
-        let isProgramGlobal = found != nil || visibleGlobalFunctions(name) != nil || genericGlobalFunctions[name] != nil
+        let isProgramGlobal = found != nil || visibleGlobalFunctions(name) != nil || visibleGenericGlobalFunction(name) != nil
         let isLibraryGlobal = standardLibraryFunctionNames.contains(name) && !globalNamesNoLibraryTypeDeclares.contains(name)
         guard isProgramGlobal || isLibraryGlobal else { return nil }
         throw failure(

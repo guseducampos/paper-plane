@@ -23,10 +23,10 @@ func readSource(_ path: String) -> String? {
     return source
 }
 
-func readIncludedFiles(_ paths: [String]) -> [SourceFile]? {
+func readIncludedFiles(_ inputs: LibraryInputs) -> [SourceFile]? {
+    guard var collected = readModules(inputs.modules) else { return nil }
     let manager = FileManager.default
-    var collected: [SourceFile] = []
-    for path in paths {
+    for path in inputs.files {
         var isDirectory: ObjCBool = false
         guard manager.fileExists(atPath: path, isDirectory: &isDirectory) else {
             printError("cannot read \(path)")
@@ -50,7 +50,7 @@ func readIncludedFiles(_ paths: [String]) -> [SourceFile]? {
     return collected
 }
 
-func compileInput(_ path: String, includes: [String], platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings, lineCount: Int)? {
+func compileInput(_ path: String, includes: LibraryInputs, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings, lineCount: Int)? {
     guard let entrySource = readSource(path) else { return nil }
     if includes.isEmpty {
         let rawLines = entrySource.split(separator: "\n", omittingEmptySubsequences: false).count
@@ -69,7 +69,7 @@ func compileInput(_ path: String, includes: [String], platform: TargetPlatform =
     return (result, timings, totalLines)
 }
 
-func run(_ path: String, includes: [String] = [], policy: NetworkPolicy) -> Int32 {
+func run(_ path: String, includes: LibraryInputs = LibraryInputs(), policy: NetworkPolicy) -> Int32 {
     guard let compiledInput = compileInput(path, includes: includes) else { return 2 }
     switch compiledInput.result {
     case .rejected(let diagnostics):
@@ -118,7 +118,7 @@ func runView(_ compiled: CompiledProgram, path: String) -> Int32 {
     return 1
 }
 
-func check(_ path: String, includes: [String] = [], policy: NetworkPolicy, platform: TargetPlatform = .current) -> Int32 {
+func check(_ path: String, includes: LibraryInputs = LibraryInputs(), policy: NetworkPolicy, platform: TargetPlatform = .current) -> Int32 {
     guard let compiledInput = compileInput(path, includes: includes, platform: platform) else { return 2 }
     switch compiledInput.result {
     case .compiled(let compiled):
@@ -183,7 +183,7 @@ func median(_ samples: [Double]) -> Double {
     samples.sorted()[samples.count / 2]
 }
 
-func benchmark(_ path: String, includes: [String] = [], engineOnly: Bool = false) -> Int32 {
+func benchmark(_ path: String, includes: LibraryInputs = LibraryInputs(), engineOnly: Bool = false) -> Int32 {
     guard let source = readSource(path) else { return 2 }
     var multiFiles: [SourceFile]?
     var lines = 0
@@ -273,7 +273,7 @@ func benchmark(_ path: String, includes: [String] = [], engineOnly: Bool = false
 }
 
 @MainActor
-func render(_ path: String, includes: [String] = [], to imagePath: String, live: Bool, size: CGSize?) -> Int32 {
+func render(_ path: String, includes: LibraryInputs = LibraryInputs(), to imagePath: String, live: Bool, size: CGSize?) -> Int32 {
     guard let compiledInput = compileInput(path, includes: includes) else { return 2 }
     guard case .compiled(let compiled) = compiledInput.result else {
         return check(path, includes: includes, policy: .none)
@@ -402,7 +402,7 @@ func processorTime() -> Double {
 }
 
 var allowedHosts: [String] = []
-var includedPaths: [String] = []
+var includedPaths = LibraryInputs()
 var fixedLocation = ProcessInfo.processInfo.environment["DUI_LOCATION"].flatMap { $0.isEmpty ? nil : $0 }
 var renderSize: CGSize?
 var perfRepeats = 0
@@ -418,7 +418,13 @@ while let next = remaining.popFirst() {
             printError("--include takes a .swift file or a directory of .swift files")
             exit(2)
         }
-        includedPaths.append(path)
+        includedPaths.files.append(path)
+    } else if next == "--module" {
+        guard let path = remaining.popFirst() else {
+            printError("--module takes a directory of .swift files, compiled as a module named after the directory")
+            exit(2)
+        }
+        includedPaths.modules.append(path)
     } else if next == "--location" {
         guard let fixture = remaining.popFirst(), FixedLocationProvider(demoCoordinate: fixture) != nil else {
             printError("--location takes a latitude and a longitude, as in 37.33,-122.01, optionally followed by an accuracy in meters and a time in seconds since 1970")
@@ -488,7 +494,7 @@ if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), a
     exit(MainActor.assumeIsolated { render(arguments[2], includes: includedPaths, to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui run|check|bench <file.swift> [--include path]... [--allow-host host]... [--location lat,lon], dui check <file.swift> [--include path]... --platform ios|macos, dui render <file.swift> <image.png> [--include path]... [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui steps <file.swift> <steps.json> <directory>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count> [length], dui footprint <list.txt>, or dui compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: dui run|check|bench <file.swift> [--include path]... [--module directory]... [--allow-host host]... [--location lat,lon], dui check <file.swift> [--include path]... --platform ios|macos, dui render <file.swift> <image.png> [--include path]... [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui steps <file.swift> <steps.json> <directory>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count> [length], dui footprint <list.txt>, or dui compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 

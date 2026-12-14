@@ -80,7 +80,7 @@ enum ConformanceLayout {
         "literals", "arithmetic", "control-flow", "functions", "closures", "structs",
         "enums", "arrays", "optionals", "strings", "value-semantics", "uuid", "equality", "key-paths", "nested-types",
         "numbers", "ranges", "sets", "dictionaries", "dates", "errors", "async", "json", "network", "classes", "geometry", "extensions", "comparable", "protocols",
-        "capabilities",
+        "capabilities", "packages",
     ]
 
     static let repositoryRoot: URL = URL(fileURLWithPath: #filePath)
@@ -604,7 +604,8 @@ enum NativeCompiler {
 
     private static func cacheDirectory(flavor: String, source: String) -> URL {
         let stub = CapabilityStub.isImported(by: source) ? "\n\(CapabilityStub.sourceDigest)" : ""
-        let digest = SHA256.hash(data: Data("\(compilerVersion)\n\(compilerArguments.joined(separator: " "))\n\(flavor)\n\(source)\(stub)".utf8))
+        let packages = PackageFixtures.cacheKey(for: source)
+        let digest = SHA256.hash(data: Data("\(compilerVersion)\n\(compilerArguments.joined(separator: " "))\n\(flavor)\n\(source)\(stub)\(packages)".utf8))
         let key = digest.map { String(format: "%02x", $0) }.joined()
         return cacheRoot.appending(path: key)
     }
@@ -630,6 +631,11 @@ enum NativeCompiler {
         if CapabilityStub.isImported(by: source) {
             let stub = try await CapabilityStub.libraryDirectory()
             arguments += ["-I", stub.path, "-L", stub.path, "-l\(capabilityModuleNameForSwiftc)"]
+        }
+        let packages = try await PackageFixtures.swiftcInputs(for: source)
+        arguments += packages.arguments
+        for bundle in packages.bundles {
+            try fileManager.copyItem(at: bundle, to: staging.appending(path: bundle.lastPathComponent))
         }
         arguments += ["main.swift"] + supportFiles.map(\.path) + ["-o", outputName]
         let output = try await ProcessRunner.run(
@@ -805,7 +811,7 @@ func acceptedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     let native = try await ProcessRunner.run(executable: binary, arguments: [], environment: CapabilityStub.environment(fixture: fixture), timeout: 60)
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
 
-    let engine = runProgram(source: source, capabilities: CapabilityStub.access(fixture: fixture))
+    let engine = try PackageFixtures.run(source: source, capabilities: CapabilityStub.access(fixture: fixture))
     #expect(engine.outcome.isCompleted, "engine outcome was \(engine.outcome.summary)")
     let outputsMatch = Data(engine.output.utf8) == native.stdout
     #expect(
@@ -901,8 +907,8 @@ func checkRenderedProgram(_ program: ConformanceProgram, shape: BridgeShape) asy
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
     let nativeImage = try Data(contentsOf: native.directory.appending(path: "image.png"))
 
-    guard case .compiled(let compiled) = compileProgram(source: source) else {
-        Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
+    guard case .compiled(let compiled) = try PackageFixtures.compile(source: source) else {
+        Issue.record("engine rejected the program: \(try PackageFixtures.run(source: source).outcome.summary)")
         return
     }
     let (result, drawn) = evaluateRootView(compiled) { _, session -> (image: Data?, shapeFailure: RuntimeTrap?, settled: Bool, layoutStop: TrapReason?) in
@@ -2098,8 +2104,8 @@ func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .p
     let directory = native.directory
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
 
-    guard case .compiled(let compiled) = compileProgram(source: source) else {
-        Issue.record("engine rejected the program: \(runProgram(source: source).outcome.summary)")
+    guard case .compiled(let compiled) = try PackageFixtures.compile(source: source) else {
+        Issue.record("engine rejected the program: \(try PackageFixtures.run(source: source).outcome.summary)")
         return
     }
     guard let live = LiveProgram(
@@ -2951,13 +2957,14 @@ func rejectedProgramIsRefused(expectation: RejectedExpectation) async throws {
         "swiftc \(swiftcAccepts ? "accepts" : "rejects") the program but expectations.json says swiftcAccepts is \(expectation.swiftcAccepts)"
     )
 
-    let engine = runProgram(source: source)
+    let engine = try PackageFixtures.run(source: source)
     guard let diagnostics = engine.outcome.diagnostics else {
         Issue.record("engine outcome was \(engine.outcome.summary) instead of rejected")
         return
     }
     let reported = diagnostics.map(\.summary).joined(separator: "; ")
-    let hasExpectedDiagnostic = diagnostics.contains { $0.code == code && $0.line == expectation.line }
+    let programFile: String? = PackageFixtures.imported(by: source).isEmpty ? nil : PackageFixtures.programFileName
+    let hasExpectedDiagnostic = diagnostics.contains { $0.code == code && $0.line == expectation.line && $0.file == programFile }
     #expect(
         hasExpectedDiagnostic,
         "expected \(code.rawValue) at line \(expectation.line), engine reported: \(reported)"

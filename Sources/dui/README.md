@@ -8,7 +8,7 @@ The `dui` executable:
 
 | Command | What it does |
 |---|---|
-| `dui run <file.swift> [--include path]... [--allow-host host]... [--location lat,lon]` | Compiles and runs a program (optionally including library `.swift` files or directories via `--include`), printing its output. A program with `ContentView` builds its root view once, and a failure prints as `file:line:column: trap: message`, the file, line and column of the `ProgramFailure` |
+| `dui run <file.swift> [--include path]... [--module directory]... [--allow-host host]... [--location lat,lon]` | Compiles and runs a program (optionally including library `.swift` files or directories via `--include`, and modules via `--module`: every `.swift` file under the directory, recursively, forms a module named after the directory, which the program `import`s and whose `public` declarations it sees; `run`, `check`, `bench` and `render` take it), printing its output. A program with `ContentView` builds its root view once, and a failure prints as `file:line:column: trap: message`, the file, line and column of the `ProgramFailure` |
 | `dui check <file.swift> [--include path]... [--allow-host host]... [--platform ios\|macos]` | Compiles only, printing diagnostics, and a `warning: networkNotAllowed` line with the line and column of every literal `URL(string:)` whose host the policy refuses. `--platform` checks the program for another platform than the one `dui` runs on, against the newest version of it the bindings know; only `check` takes it |
 | `dui bench [--engine-only] <file.swift> [--include path]...` | Reports median compile time over 50 runs and median run time over 5, exiting with status 1 if the program traps. For a program with `ContentView`, it also reports building and rebuilding the view, and unless `--engine-only` is passed, real UI timings: the first frame, the time from a click on the first button to the drawn frame, and the longest main-thread stall |
 | `dui time <file.swift> <steps.json>` | Shows the program in a window and prints `first <ms>`, then `step <total ms> <stall ms>` for each step. The UI performance test runs it, so the engine is timed in its own process like the `swiftc` build |
@@ -48,6 +48,7 @@ Diagnostics print as `file:line:column: code: item`, followed by an alternative 
 ## Files
 
 - `main.swift`: all of the above except `perf` and `chains`.
+- `LibraryInputs.swift`: the library files and module directories that `--include` and `--module` add to a program.
 - `PerfCommand.swift`: `dui perf`.
 - `ChainGrowthCommand.swift`: `dui chains`.
 - `PerfProbe.swift`: the process measurements `dui perf` prints: time since the process started, the first run-loop entry after the first draw, `proc_pid_rusage` footprint, peak footprint and processor time. `Scripts/perf-baseline.sh` compiles the same file into the `swiftc -O` builds and the web host, so the three sides measure alike.

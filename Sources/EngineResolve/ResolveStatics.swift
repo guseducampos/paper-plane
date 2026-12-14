@@ -28,6 +28,7 @@ extension Resolver {
             staticFunctionOwners[ObjectIdentifier(getter)] = owner
             getter.isPrivate = node.modifiers.contains { $0.name.text == "private" }
             getter.isBelowInternalAccess = getter.isPrivate || node.modifiers.contains { $0.name.text == "fileprivate" }
+            getter.isPublic = isPublicAccess(node.modifiers)
             functionFile[ObjectIdentifier(getter)] = currentFileIndex
             let functionScope = Scope(parent: memberScopeParent(of: owner))
             functionScope.staticOwner = owner

@@ -24,11 +24,31 @@ public struct SourceFile: Sendable, Hashable {
     public let name: String
     public let content: String
     public let isLibrary: Bool
+    public let module: String?
 
     public init(name: String, content: String, isLibrary: Bool = false) {
         self.name = name
         self.content = content
         self.isLibrary = isLibrary
+        self.module = nil
+    }
+
+    public init(name: String, content: String, module: String) {
+        self.name = name
+        self.content = content
+        self.isLibrary = true
+        self.module = module
+    }
+
+    init(name: String, content: String, isLibrary: Bool, module: String?) {
+        self.name = name
+        self.content = content
+        self.isLibrary = isLibrary
+        self.module = module
+    }
+
+    public func withContent(_ content: String) -> SourceFile {
+        SourceFile(name: name, content: content, isLibrary: isLibrary, module: module)
     }
 }
 

@@ -389,9 +389,10 @@ extension Resolver {
         if structNamed(name) != nil || enumNamed(name) != nil {
             throw failure(.unsupportedSyntax, at: at, item: "type name \(name) used as a value")
         }
-        if genericDeclarations[name] != nil {
+        if visibleGenericDeclaration(name) != nil {
             throw missingTypeArguments(name, at: at)
         }
+        try requireVisibleTopLevelName(name, at: at)
         throw failure(.unknownName, at: at, item: name, alternative: unknownNameAlternative(name))
     }
 
@@ -481,7 +482,8 @@ extension Resolver {
         return false
     }
 
-    func requireAccess(isPrivate: Bool, isFileprivate: Bool = false, declaredIn file: Int? = nil, in owner: TypeRef, _ name: String, at: Int32) throws {
+    func requireAccess(isPrivate: Bool, isFileprivate: Bool = false, isPublic: Bool = false, declaredIn file: Int? = nil, in owner: TypeRef, _ name: String, at: Int32) throws {
+        try requireModuleAccess(declaredIn: file, isPublic: isPublic, name, at: at)
         if isPrivate, !isInsideType(owner, declaredIn: file) {
             throw failure(.unsupportedMember, at: at, item: "private member \(name)")
         }
@@ -494,6 +496,7 @@ extension Resolver {
         try requireAccess(
             isPrivate: field.isPrivate,
             isFileprivate: field.accessRank == .fileprivate,
+            isPublic: field.accessRank == .public,
             declaredIn: fieldFile[ObjectIdentifier(field)],
             in: owner,
             field.name,
@@ -505,6 +508,7 @@ extension Resolver {
         try requireAccess(
             isPrivate: function.isPrivate,
             isFileprivate: function.isBelowInternalAccess && !function.isPrivate,
+            isPublic: function.isPublic,
             declaredIn: functionFile[ObjectIdentifier(function)],
             in: owner,
             name,
@@ -515,6 +519,9 @@ extension Resolver {
     func visibleOverloads(_ overloads: [FunctionDecl], in owner: TypeRef) -> [FunctionDecl] {
         let visible = overloads.filter { function in
             let file = functionFile[ObjectIdentifier(function)]
+            if !isVisibleAcrossModules(declaredIn: file, isPublic: function.isPublic) {
+                return false
+            }
             if function.isPrivate {
                 return isInsideType(owner, declaredIn: file)
             }
@@ -577,6 +584,7 @@ extension Resolver {
             if let index = structure.fields.firstIndex(where: { $0.name == name }) {
                 let field = structure.fields[index]
                 try requireFieldAccess(field, in: .structure(classOwners[ObjectIdentifier(structure)] ?? structure), at: at)
+                try rejectStateAccessInInitializer(field, of: base, at: at)
                 let read = Expr(.field(objectContents(base), index), type: field.type, position: at)
                 if case .stateBox(let value) = field.type, field.isStateBox {
                     return Expr(field.isBinding ? .bindingValue(read) : .stateValue(read), type: value, position: at)
@@ -602,6 +610,9 @@ extension Resolver {
             }
             if let failure = selfMemberInClassInitializer(name, of: structure, at: at) {
                 throw failure
+            }
+            if let storage = try stateStorageInInitializer(name, of: structure, base: base, at: at) {
+                return storage
             }
             throw failure(.unknownName, at: at, item: "\(structure.name).\(name)")
         case .enumeration(let enumeration):

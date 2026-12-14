@@ -96,10 +96,14 @@ extension Resolver {
                 throw failure(.unsupportedSyntax, at: position(of: node), item: "nested extension declaration")
             }
         case .importDecl(let node):
-            let isPlainFrameworkImport = isTopLevel && ["SwiftUI", chartsModule, capabilityModuleName].contains(text(of: node.path))
+            let module = text(of: node.path)
+            let isImportableModule = ["SwiftUI", chartsModule, capabilityModuleName].contains(module) || isPackageModuleImport(module)
+            let isPlainFrameworkImport = isTopLevel && isImportableModule
                 && node.importKindSpecifier == nil && node.attributes.isEmpty && node.modifiers.isEmpty
             if isPlainFrameworkImport { return }
-            let module = text(of: node.path)
+            if module == currentModule {
+                throw failure(.unsupportedSyntax, at: position(of: node), item: "import \(module) in a file of module \(module)", alternative: "remove the import")
+            }
             throw failure(.unsupportedSyntax, at: position(of: node), item: "import \(module)", alternative: importAlternatives[module])
         case .macroExpansionDecl(let node):
             if isTopLevel, currentFile.isLibrary, node.macroName.text == "Preview" {

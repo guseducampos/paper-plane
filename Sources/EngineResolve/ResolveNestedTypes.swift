@@ -66,6 +66,7 @@ extension Resolver {
         if files.count > 1, let filePrivate = privateTypesByFile[currentFileIndex]?[name] {
             return filePrivate
         }
+        if isHiddenTopLevelName(name) { return nil }
         if let structure = structs[name] { return .structure(structure) }
         if let enumeration = enums[name] { return .enumeration(enumeration) }
         return nil
@@ -122,6 +123,9 @@ extension Resolver {
         guard let found = nestedType(name, in: owner) else { return nil }
         if let identity = nominalIdentity(found), privateNestedTypes.contains(identity), !isInsideType(owner, declaredIn: typeFile[identity]) {
             throw failure(.unsupportedMember, at: at, item: "private type \(typeName(of: found))")
+        }
+        if let identity = nominalIdentity(found) {
+            try requireModuleAccess(declaredIn: typeFile[identity], isPublic: publicNominals.contains(identity), typeName(of: found), at: at)
         }
         return found
     }

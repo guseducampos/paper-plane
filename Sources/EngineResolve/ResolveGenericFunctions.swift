@@ -79,7 +79,7 @@ extension Resolver {
         var parameters: [(name: String, constraint: String?)] = []
         for parameter in clause.parameters {
             let constraint = parameter.inheritedType.map { text(of: $0) }
-            let isAllowed = constraint.map { allowedFunctionConstraints.contains($0) || (returnsView && $0 == "View") || programProtocols[$0] != nil } ?? true
+            let isAllowed = constraint.map { allowedFunctionConstraints.contains($0) || (returnsView && $0 == "View") || visibleProgramProtocol($0) != nil } ?? true
             guard parameter.attributes.isEmpty, parameter.specifier == nil, isAllowed else {
                 report(.unsupportedSyntax, at: position(of: parameter), item: "generic parameter \(text(of: parameter))", alternative: genericFunctionAlternative)
                 return
@@ -396,7 +396,10 @@ extension Resolver {
         }
         let viewThunks = template.viewParameterNames.sorted().map { ($0, makeErasedThunk(named: $0)) }
         let substitutions = bindings.merging(viewThunks.map { ($0.0, TypeRef.structure($0.1)) }) { _, view in view }
-        guard let function = withDeclarationContext(template.owner, { declareFunction(template.node, owner: template.owner, substitutions: substitutions) }) else {
+        let declared = withFileContext(fileIndex(of: template.node)) {
+            withDeclarationContext(template.owner) { declareFunction(template.node, owner: template.owner, substitutions: substitutions) }
+        }
+        guard let function = declared else {
             throw ResolveAbort()
         }
         recordErasedCallee(function, infers: viewThunks.map(\.1))

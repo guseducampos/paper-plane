@@ -5205,5 +5205,20 @@
         "text": "ab"
       }
     ]
+  },
+  {
+    "file": "state-views-with-explicit-initializers.swift",
+    "steps": [
+      0,
+      1,
+      0,
+      2,
+      0,
+      {
+        "toggle": 0,
+        "to": true
+      },
+      1
+    ]
   }
 ]

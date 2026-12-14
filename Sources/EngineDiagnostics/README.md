@@ -4,7 +4,7 @@ The shared language for reporting problems. Every stage reports through it, and 
 
 ## What it builds
 
-- `SourceFile`: a named source unit (`name`, `content`, `isLibrary`) for multi-file compilation.
+- `SourceFile`: a named source unit (`name`, `content`, `isLibrary`, `module`) for multi-file compilation. `SourceFile(name:content:module:)` makes a library file of a named module, such as a design-system package, whose declarations other files see only when they import it and the declarations are `public`.
 - `Diagnostic`: one problem, with a code, optional filename, line, column, the unsupported item and an optional alternative.
 - `DiagnosticCode`: the closed list of reasons a program can be refused.
 - `SourcePosition`: an optional filename, line and column.

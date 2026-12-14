@@ -133,7 +133,7 @@ extension Resolver {
     private func checkBindingUse(in statement: Stmt) {
         switch statement {
         case .assign(let target, let value, _):
-            checkBindingUse(target, allowed: false)
+            checkBindingUse(target, allowed: isStateBoxField(target))
             checkBindingUse(value, allowed: isStateBoxField(target))
         case .expression(let value):
             checkBindingUse(value, allowed: false)

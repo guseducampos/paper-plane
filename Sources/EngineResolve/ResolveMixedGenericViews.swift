@@ -72,7 +72,7 @@ extension Resolver {
     }
 
     func isMixedViewName(_ name: String) -> Bool {
-        !mixedViewDeclarations.isEmpty && mixedViewDeclarations[name] != nil && lookup(name) == nil && visibleGlobalFunctions(name) == nil
+        !mixedViewDeclarations.isEmpty && mixedViewDeclarations[name] != nil && !isHiddenTopLevelName(name) && lookup(name) == nil && visibleGlobalFunctions(name) == nil
     }
 
     func mixedViewInitializer(_ name: String, _ callArguments: CallArguments, at: Int32, build: (StructDecl) throws -> Expr) throws -> Expr {
@@ -329,11 +329,11 @@ extension Resolver {
         let pendingBefore = pendingFieldDefaults.count
         for type in newTypes {
             guard let identity = nominalIdentity(type), let declaration = nominalDeclarations[identity] else { continue }
-            shapeNominal(declaration, as: type)
+            withFileContext(fileIndex(of: declaration)) { shapeNominal(declaration, as: type) }
         }
         for type in newTypes {
             guard let identity = nominalIdentity(type), let declaration = nominalDeclarations[identity] else { continue }
-            declareNominalMembers(declaration, as: type)
+            withFileContext(fileIndex(of: declaration)) { declareNominalMembers(declaration, as: type) }
         }
         resolveLateFieldDefaults(since: pendingBefore)
         guard case .structure(let structure) = made else { throw ResolveAbort() }

@@ -1,5 +1,6 @@
 import Engine
 import EngineBytecode
+import EngineHarness
 import EngineVM
 import Foundation
 import Synchronization
@@ -31,11 +32,27 @@ private func load(_ url: URL) throws -> String {
     try String(contentsOf: url, encoding: .utf8)
 }
 
+private let conformancePackages = repositoryRoot.appending(path: "Conformance/Packages")
+
+private func packageFiles(of source: String) throws -> [SourceFile]? {
+    try ConformancePackages.files(for: source, packages: conformancePackages)
+}
+
+private func compileCorpusProgram(_ source: String) throws -> CompileResult {
+    try packageFiles(of: source).map { compileProgram(files: $0) } ?? compileProgram(source: source)
+}
+
+private func runCorpusProgram(_ source: String, stepQuantum: Int = .max, capabilities: CapabilityAccess) throws -> RunResult {
+    guard let files = try packageFiles(of: source) else { return runProgram(source: source, stepQuantum: stepQuantum, capabilities: capabilities) }
+    return runProgram(files: files, stepQuantum: stepQuantum, capabilities: capabilities)
+}
+
 private let programsWithReferenceCycles: Set<String> = ["self-referencing-closure.swift"]
 
 @Test(arguments: corpusPrograms("Accepted").filter { !programsWithReferenceCycles.contains($0.lastPathComponent) })
 func acceptedProgramsLeakNoHeapObjects(program: URL) throws {
-    let report = try #require(measureLeaks(source: try load(program)))
+    let source = try load(program)
+    let report = try #require(try packageFiles(of: source).map { measureLeaks(files: $0) } ?? measureLeaks(source: source))
     #expect(report == LeakReport(liveObjects: 0, liveBytes: 0), "\(program.lastPathComponent)")
 }
 
@@ -62,8 +79,9 @@ private func capabilities(for program: URL) -> CapabilityAccess {
 @Test(arguments: corpusPrograms("Accepted") + corpusPrograms("Trapping"), [1, 3])
 func pausingDoesNotChangeTheRun(program: URL, stepQuantum: Int) throws {
     let source = try load(program)
-    let whole = runProgram(source: source, capabilities: capabilities(for: program))
-    let sliced = runProgram(source: source, stepQuantum: stepQuantum, capabilities: capabilities(for: program))
+    let whole = try runCorpusProgram(source, capabilities: capabilities(for: program))
+    let sliced = try runCorpusProgram(source, stepQuantum: stepQuantum, capabilities: capabilities(for: program))
+    #expect(!describe(whole.outcome).hasPrefix("rejected"), "\(program.lastPathComponent) was rejected")
     #expect(whole.output == sliced.output, "\(program.lastPathComponent)")
     #expect(describe(whole.outcome) == describe(sliced.outcome), "\(program.lastPathComponent)")
 }
@@ -131,7 +149,7 @@ func stepLimitStopsAProgramAtAnyStepQuantum(stepQuantum: Int) {
 
 @Test(arguments: corpusPrograms("Rendered"))
 func renderingARootViewLeavesNoHeapObjects(program: URL) throws {
-    guard case .compiled(let compiled) = compileProgram(source: try load(program)) else {
+    guard case .compiled(let compiled) = try compileCorpusProgram(try load(program)) else {
         Issue.record("\(program.lastPathComponent) was rejected")
         return
     }

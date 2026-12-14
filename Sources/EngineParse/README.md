@@ -4,7 +4,7 @@ The first stage. It turns source text into a SwiftSyntax tree, after making sure
 
 ## What it builds
 
-`parse(source:)` and `parse(files:)` return a `ParsedSource`: the per-file `ParsedFile` trees, a combined `SourceMap`, and any diagnostics. Multi-file inputs are capped at 64 files and 1 MB total UTF-8 bytes. When diagnostics are present, later stages do not run.
+`parse(source:)` and `parse(files:)` return a `ParsedSource`: the per-file `ParsedFile` trees, each with its `SourceFile`'s module, a combined `SourceMap`, and any diagnostics. Multi-file inputs are capped at 64 files and 1 MB total UTF-8 bytes. When diagnostics are present, later stages do not run.
 
 ## How it works
 
