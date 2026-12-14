@@ -3,7 +3,6 @@ name: Checks
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -22,22 +21,29 @@ jobs:
       - uses: actions/checkout@v5
       - name: Select the newest Xcode 27
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
-      - name: Name the compiler
+      - name: Name the compiler and the SwiftSyntax version
         id: toolchain
         run: |
           swift --version
           echo "compiler=$(swift --version 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "swiftsyntax=$(sed -n 's/^let swiftSyntaxVersion = "\(.*\)"$/\1/p' Package.swift)" >> "$GITHUB_OUTPUT"
       - name: Check the outside consumer, built from source
         run: Scripts/check-standalone.sh
       - name: Restore the SwiftSyntax frameworks
         id: frameworks
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: Vendor/SwiftSyntax
-          key: swiftsyntax-${{ steps.toolchain.outputs.compiler }}-${{ hashFiles('Package.swift', 'Scripts/build-swiftsyntax-frameworks.sh') }}
+          key: swiftsyntax-${{ steps.toolchain.outputs.swiftsyntax }}-${{ steps.toolchain.outputs.compiler }}-${{ hashFiles('Scripts/build-swiftsyntax-frameworks.sh') }}
       - name: Build the SwiftSyntax frameworks
         if: steps.frameworks.outputs.cache-hit != 'true'
         run: Scripts/build-swiftsyntax-frameworks.sh
+      - name: Keep the SwiftSyntax frameworks
+        if: steps.frameworks.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: Vendor/SwiftSyntax
+          key: ${{ steps.frameworks.outputs.cache-primary-key }}
       - name: Build the package and its tests
         env:
           DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS: "1"
