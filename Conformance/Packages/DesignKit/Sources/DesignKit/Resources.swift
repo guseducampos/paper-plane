@@ -54,3 +54,15 @@ public struct DKWelcome: View {
         }
     }
 }
+
+public struct DKCaseProbe: View {
+    public init() {}
+
+    public var body: some View {
+        HStack {
+            Image("badge", bundle: .module)
+            Rectangle().fill(Color("brandvivid", bundle: .module)).frame(width: 20, height: 12)
+            Text("DK.GREETING", bundle: .module)
+        }
+    }
+}

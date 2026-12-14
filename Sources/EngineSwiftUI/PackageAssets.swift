@@ -73,11 +73,12 @@ private final class PackageBundles: Sendable {
     }
 }
 
-private let maximumDecodedPackageImages = 256
 private let maximumPackageImagePixels = 4096 * 4096
+private let maximumDecodedPackageImagePixels = 4 * maximumPackageImagePixels
 
 private final class DecodedPackageImages: Sendable {
     private let decoded = Mutex<[URL: CGImage]>([:])
+    private let pixels = Mutex(0)
 
     func image(at file: URL) -> CGImage? {
         if let cached = decoded.withLock({ $0[file] }) { return cached }
@@ -87,7 +88,14 @@ private final class DecodedPackageImages: Sendable {
               width > 0, height > 0, width * height <= maximumPackageImagePixels,
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
         decoded.withLock { images in
-            if images.count >= maximumDecodedPackageImages { images.removeAll() }
+            let added = width * height
+            pixels.withLock { total in
+                if total + added > maximumDecodedPackageImagePixels {
+                    images.removeAll()
+                    total = 0
+                }
+                total += added
+            }
             images[file] = image
         }
         return image

@@ -3,8 +3,6 @@ import Foundation
 public enum AssetColorSpace: String, Sendable, Hashable {
     case sRGB
     case displayP3
-    case extendedSRGB
-    case gray
 }
 
 public struct AssetColorComponents: Sendable, Hashable {

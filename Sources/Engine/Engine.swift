@@ -67,7 +67,7 @@ public struct CompiledProgram: Sendable {
     let program: Program
     let map: SourceMap
     var literalURLs: [LiteralURL] = []
-    public var packageResources: PackageResourceSet = .none
+    public internal(set) var packageResources: PackageResourceSet = .none
 
     public func networkWarnings(for policy: NetworkPolicy) -> [NetworkWarning] {
         literalURLs.compactMap { literal in

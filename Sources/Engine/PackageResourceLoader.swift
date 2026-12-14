@@ -27,7 +27,7 @@ public func moduleHasResources(_ directory: URL) -> Bool {
     let enumerator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
     return enumerator?.contains { item in
         guard let url = item as? URL else { return false }
-        return ["xcassets", "xcstrings", "lproj"].contains(url.pathExtension) || looseImageExtensions.contains(url.pathExtension.lowercased())
+        return ["xcassets", "xcstrings", "lproj", "strings", "stringsdict"].contains(url.pathExtension) || looseImageExtensions.contains(url.pathExtension.lowercased())
     } ?? false
 }
 private let supportedColorSpaces: [String: AssetColorSpace] = ["srgb": .sRGB, "display-p3": .displayP3]
@@ -111,17 +111,29 @@ private struct ModuleResourceReader {
         var any: AssetColorComponents?
         var light: AssetColorComponents?
         var dark: AssetColorComponents?
+        let knownKeys: Set<String> = ["idiom", "color", "appearances"]
         for entry in entries {
-            guard (entry["idiom"] as? String ?? "universal") == "universal", entry["display-gamut"] == nil, entry["locale"] == nil else {
-                issue(folder, "a color for one device, gamut or locale; the engine reads universal colors only")
+            guard (entry["idiom"] as? String ?? "universal") == "universal", entry.keys.allSatisfy(knownKeys.contains) else {
+                issue(folder, "a color for one device, gamut, locale or size, which the engine does not read; it reads universal colors only")
                 return
             }
             guard let components = colorComponents(entry["color"], in: folder) else { return }
-            switch luminosity(of: entry, in: folder) {
+            let appearance = luminosity(of: entry, in: folder)
+            let earlier: AssetColorComponents?? = switch appearance {
+            case .some(.none): any
+            case .some(.some("light")): light
+            case .some(.some("dark")): dark
+            default: nil
+            }
+            guard let earlier else { return }
+            guard earlier == nil else {
+                issue(folder, "two colors for one appearance")
+                return
+            }
+            switch appearance {
             case .some(.none): any = components
             case .some(.some("light")): light = components
-            case .some(.some("dark")): dark = components
-            default: return
+            default: dark = components
             }
         }
         guard let resolved = light ?? any else {
@@ -239,6 +251,10 @@ private struct ModuleResourceReader {
         }
         let table = file.deletingPathExtension().lastPathComponent
         let sourceLanguage = catalog["sourceLanguage"] as? String ?? "en"
+        guard isLocalizationIdentifier(sourceLanguage) else {
+            issue(file, "the source language \(sourceLanguage.debugDescription), which is not a language identifier")
+            return
+        }
         self.sourceLanguage = self.sourceLanguage ?? sourceLanguage
         for key in strings.keys.sorted() {
             let entry = strings[key] as? [String: Any] ?? [:]
@@ -248,6 +264,10 @@ private struct ModuleResourceReader {
                 tables[sourceLanguage, default: [:]][table, default: [:]][key] = key
             }
             for language in localizations.keys.sorted() {
+                guard isLocalizationIdentifier(language) else {
+                    issue(file, "the localization \(language.debugDescription), which is not a language identifier")
+                    continue
+                }
                 guard let localization = localizations[language] as? [String: Any],
                       let unit = localization["stringUnit"] as? [String: Any], let value = unit["value"] as? String,
                       localization.keys.allSatisfy({ $0 == "stringUnit" }) else {
@@ -261,6 +281,10 @@ private struct ModuleResourceReader {
 
     private mutating func readLocalizationFolder(_ folder: URL) {
         let language = folder.deletingPathExtension().lastPathComponent
+        guard isLocalizationIdentifier(language) else {
+            issue(folder, "the localization folder \(folder.lastPathComponent), whose name is not a language identifier")
+            return
+        }
         for file in children(of: folder) {
             guard file.pathExtension == "strings" else {
                 issue(file, "a localized .\(file.pathExtension) file; the engine reads .strings files")
@@ -330,12 +354,12 @@ private func writeStringsBundle(module: String, tables: [String: [String: [Strin
         }
     }
     let digest = hasher.finalize().prefix(12).map { String(format: "%02x", $0) }.joined()
+    guard isModuleIdentifier(module) else { throw PackageResourceIssue(file: module, reason: "a module name that is not a Swift identifier") }
     let bundle = cacheRoot.appending(path: "\(module)-\(digest).bundle", directoryHint: .isDirectory)
     let manager = FileManager.default
     if manager.fileExists(atPath: bundle.appending(path: completedBundleMarker).path) {
         return bundle
     }
-    try? manager.removeItem(at: bundle)
     let staging = cacheRoot.appending(path: ".staging-\(UUID().uuidString).bundle", directoryHint: .isDirectory)
     let resources = staging.appending(path: "Contents/Resources", directoryHint: .isDirectory)
     try manager.createDirectory(at: resources, withIntermediateDirectories: true)
@@ -354,8 +378,21 @@ private func writeStringsBundle(module: String, tables: [String: [String: [Strin
         }
     }
     try Data().write(to: staging.appending(path: completedBundleMarker))
-    if (try? manager.moveItem(at: staging, to: bundle)) == nil {
-        try? manager.removeItem(at: staging)
+    if (try? manager.moveItem(at: staging, to: bundle)) != nil {
+        return bundle
     }
-    return bundle
+    if manager.fileExists(atPath: bundle.appending(path: completedBundleMarker).path) {
+        try? manager.removeItem(at: staging)
+        return bundle
+    }
+    return staging
+}
+
+private func isLocalizationIdentifier(_ name: String) -> Bool {
+    !name.isEmpty && name.count <= 32 && name.unicodeScalars.allSatisfy { ($0.isASCII && CharacterSet.alphanumerics.contains($0)) || $0 == "-" || $0 == "_" }
+}
+
+private func isModuleIdentifier(_ name: String) -> Bool {
+    guard let first = name.unicodeScalars.first, first.isASCII, CharacterSet.letters.contains(first) || first == "_" else { return false }
+    return name.unicodeScalars.allSatisfy { ($0.isASCII && CharacterSet.alphanumerics.contains($0)) || $0 == "_" }
 }

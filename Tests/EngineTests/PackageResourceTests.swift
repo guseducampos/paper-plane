@@ -155,7 +155,84 @@ struct PackageResourceEdgeTests {
 }
 
 @Suite
+struct PackageResourceHostileTests {
+    @Test func localizationNamesCannotWriteOutsideTheCache() throws {
+        let catalog = "{ \"sourceLanguage\" : \"en\", \"strings\" : { \"k\" : { \"localizations\" : { \"../../../../escaped\" : { \"stringUnit\" : { \"state\" : \"translated\", \"value\" : \"x\" } } } } }, \"version\" : \"1.0\" }"
+        let root = try temporaryModule(["Localizable.xcstrings": catalog])
+        let cache = root.deletingLastPathComponent().appending(path: "deep/cache/root", directoryHint: .isDirectory)
+        let loaded = try loadModuleResources(module: "Kit", from: root, cacheRoot: cache)
+        #expect(loaded.issues.count == 1, "\(loaded.issues)")
+        let escaped = root.deletingLastPathComponent().appending(path: "escaped.lproj")
+        #expect(!FileManager.default.fileExists(atPath: escaped.path))
+        #expect(throws: PackageResourceIssue.self) { try loadModuleResources(module: "../Kit", from: root, cacheRoot: cache) }
+    }
+
+    @Test func concurrentLoadsAllReturnAReadableBundle() async throws {
+        let root = try temporaryModule(["en.lproj/Localizable.strings": "\"k\" = \"value\";\n"])
+        let cache = root.deletingLastPathComponent().appending(path: "cache", directoryHint: .isDirectory)
+        let readable = try await withThrowingTaskGroup(of: Bool.self) { group in
+            for _ in 0..<8 {
+                group.addTask {
+                    let loaded = try loadModuleResources(module: "Kit", from: root, cacheRoot: cache)
+                    return Bundle(url: loaded.resources.bundleDirectory)?.localizedString(forKey: "k", value: nil, table: nil) == "value"
+                }
+            }
+            return try await group.reduce(into: [Bool]()) { $0.append($1) }
+        }
+        #expect(readable.allSatisfy { $0 }, "\(readable)")
+    }
+
+    @Test func anUnfinishedBundleIsWrittenAgain() throws {
+        let root = try temporaryModule(["en.lproj/Localizable.strings": "\"k\" = \"value\";\n"])
+        let cache = root.deletingLastPathComponent().appending(path: "cache", directoryHint: .isDirectory)
+        let first = try loadModuleResources(module: "Kit", from: root, cacheRoot: cache).resources.bundleDirectory
+        try FileManager.default.removeItem(at: first.appending(path: "Contents/Resources"))
+        try FileManager.default.removeItem(at: first.appending(path: "Contents/DynamicUI-complete"))
+        let second = try loadModuleResources(module: "Kit", from: root, cacheRoot: cache).resources.bundleDirectory
+        #expect(Bundle(url: second)?.localizedString(forKey: "k", value: nil, table: nil) == "value")
+    }
+
+    @Test func colorEntriesWithUnknownKeysOrRepeatedAppearancesAreReported() throws {
+        let repeated = try temporaryModule(["Assets.xcassets/Brand.colorset/Contents.json": colorSet(srgbRed + ", " + srgbRed)])
+        #expect(try loadModuleResources(module: "Kit", from: repeated).issues.count == 1)
+        let sized = srgbRed.replacingOccurrences(of: "\"idiom\" : \"universal\"", with: "\"idiom\" : \"universal\", \"subtype\" : \"retina4\"")
+        let unknown = try temporaryModule(["Assets.xcassets/Brand.colorset/Contents.json": colorSet(sized)])
+        #expect(try loadModuleResources(module: "Kit", from: unknown).issues.count == 1)
+    }
+}
+
+@Suite
 struct PackageBundleTests {
+    @Test func bundleModuleCannotBeAGenericViewsPublicDefaultValue() throws {
+        let resources = ModuleResources(module: "Kit", bundleDirectory: FileManager.default.temporaryDirectory, colors: [:], images: [:])
+        let kit = SourceFile(name: "Kit/Kit.swift", content: """
+        import SwiftUI
+
+        public struct KitCard<Content: View>: View {
+            let title: Text
+            let content: () -> Content
+
+            public init(title: Text = Text("kit.title", bundle: .module), @ViewBuilder content: @escaping () -> Content) {
+                self.title = title
+                self.content = content
+            }
+
+            public var body: some View {
+                VStack {
+                    title
+                    content()
+                }
+            }
+        }
+        """, module: "Kit")
+        let entry = SourceFile(name: "main.swift", content: "import SwiftUI\nimport Kit\n\nstruct ContentView: View {\n    var body: some View {\n        KitCard { Text(\"a\") }\n    }\n}\n")
+        guard case .rejected(let diagnostics) = compileProgram(files: [kit, entry], resources: PackageResourceSet([resources])) else {
+            Issue.record("Bundle.module compiled in a generic view's public default value")
+            return
+        }
+        #expect(diagnostics.contains { $0.file == "Kit/Kit.swift" && $0.line == 7 }, "\(diagnostics)")
+    }
+
     @Test func bundleModuleCannotBeAPublicDefaultValue() throws {
         let resources = ModuleResources(module: "Kit", bundleDirectory: FileManager.default.temporaryDirectory, colors: [:], images: [:])
         let kit = SourceFile(name: "Kit/Kit.swift", content: """
