@@ -266,7 +266,6 @@ func mapKitAndCoreLocationNamesPointAtTheCapability(_ source: String, _ isMapKit
         Issue.record("the program did not compile")
         return
     }
-    let start = ContinuousClock.now
     let outputs = await withTaskGroup(of: String.self) { group in
         for _ in 0..<48 {
             group.addTask {
@@ -276,8 +275,9 @@ func mapKitAndCoreLocationNamesPointAtTheCapability(_ source: String, _ isMapKit
         }
         return await group.reduce(into: [String]()) { $0.append($1) }
     }
+    let runsThatWaitedForTheTimeout = outputs.filter { $0 == "unavailable The location is unavailable.\n" }.count
+    #expect(runsThatWaitedForTheTimeout == 0)
     #expect(outputs.allSatisfy { $0 == "37.3349 -122.009 5.0 1700000000.0\n" })
-    #expect(ContinuousClock.now - start < LocationLimits().timeout - .seconds(5))
 }
 
 @Test func theFixtureProviderParsesTheHarnessFormat() async throws {

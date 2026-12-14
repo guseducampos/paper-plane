@@ -364,7 +364,7 @@ private func manyChildViews(stacks: Int) -> String {
 
 @Test func fortyThousandChildViewsInOneBodyCompileWithoutCopyingTheirTable() {
     let (time, result) = compileTime(manyChildViews(stacks: 40))
-    #expect(time < .seconds(6), "40,000 child views took \(time)")
+    #expect(time < .seconds(4), "40,000 child views took \(time)")
     guard case .compiled = result else {
         Issue.record("40,000 child views were rejected")
         return
