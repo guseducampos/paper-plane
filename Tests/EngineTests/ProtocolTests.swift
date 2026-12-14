@@ -90,9 +90,8 @@ private func requirements(_ count: Int, defaults: Bool) -> String {
 private let longestCompileSeconds = 12.0
 
 private func compileTime(_ source: String) -> (outcome: CompileResult, seconds: Double) {
-    let timed = compileProgramTimed(source: source)
-    let cpuTime = timed.timings.cpuTime
-    return (timed.result, Double(cpuTime.components.seconds) + Double(cpuTime.components.attoseconds) / 1e18)
+    let (result, cpuTime) = compileCPUTime(source)
+    return (result, Double(cpuTime.components.seconds) + Double(cpuTime.components.attoseconds) / 1e18)
 }
 
 @Test func twentyThousandRequirementsAndFifteenThousandGenericFunctionsStopWithADiagnostic() {

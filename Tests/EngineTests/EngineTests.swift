@@ -3515,9 +3515,13 @@ private func firstViewsIndex(in node: ViewNode) -> Int {
         }
     }
     """
-    let start = ContinuousClock.now
-    let running = try #require(session(program))
-    #expect(ContinuousClock.now - start < .seconds(30))
+    let (result, cpuTime) = compileCPUTime(program)
+    #expect(cpuTime < .seconds(30))
+    guard case .compiled(let compiled) = result else {
+        Issue.record("the switch was rejected")
+        return
+    }
+    let running = ProgramSession(compiled)
     let root = try #require(renderedView(running.outcome))
     #expect(texts(in: root) == ["19999"])
     #expect(running.close() == LeakReport(liveObjects: 0, liveBytes: 0))
