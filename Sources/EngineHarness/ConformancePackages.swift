@@ -1,6 +1,19 @@
 import Engine
 import Foundation
 
+public struct ConformancePackageInput {
+    public let files: [SourceFile]
+    public let resources: PackageResourceSet
+}
+
+public struct ConformancePackageResourceFailure: Error, CustomStringConvertible {
+    public let issues: [PackageResourceIssue]
+
+    public var description: String {
+        "the fixture's resources have issues: " + issues.map(\.description).joined(separator: "; ")
+    }
+}
+
 public enum ConformancePackages {
     public static let programFileName = "main.swift"
 
@@ -27,11 +40,22 @@ public enum ConformancePackages {
         }
     }
 
-    public static func files(for source: String, packages root: URL) throws -> [SourceFile]? {
+    public static func input(for source: String, packages root: URL) throws -> ConformancePackageInput? {
         let fixtures = fixtureDirectories(in: root)
         let imported = importedNames(by: source).compactMap { name in fixtures[name].map { (name, $0) } }
         guard !imported.isEmpty else { return nil }
-        return try imported.flatMap { try moduleFiles(named: $0.0, in: $0.1) } + [SourceFile(name: programFileName, content: source)]
+        let files = try imported.flatMap { try moduleFiles(named: $0.0, in: $0.1) } + [SourceFile(name: programFileName, content: source)]
+        let resources = try imported.compactMap { try moduleResources(named: $0.0, in: $0.1) }
+        return ConformancePackageInput(files: files, resources: PackageResourceSet(resources))
+    }
+
+    public static func moduleResources(named name: String, in fixture: URL) throws -> ModuleResources? {
+        let sources = fixture.appending(path: "Sources/\(name)")
+        let hasResources = regularFiles(under: sources).contains { $0.pathExtension != "swift" }
+        guard hasResources else { return nil }
+        let loaded = try loadModuleResources(module: name, from: sources)
+        guard loaded.issues.isEmpty else { throw ConformancePackageResourceFailure(issues: loaded.issues) }
+        return loaded.resources
     }
 
     public static func regularFiles(under directory: URL) -> [URL] {

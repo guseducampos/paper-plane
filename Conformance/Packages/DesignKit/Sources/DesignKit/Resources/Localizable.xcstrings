@@ -1,0 +1,8 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "dk.greeting" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Welcome back" } } } },
+    "dk.items %lld" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your cart holds %lld items" } } } }
+  },
+  "version" : "1.0"
+}

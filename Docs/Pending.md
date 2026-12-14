@@ -454,3 +454,9 @@ The engine builds for the iOS simulator and runs programs in `DUIHost` (round 14
 - Every process that draws a program leaves an empty `DynamicUI-NoResources-<UUID>.bundle` folder in its temporary directory. One fixed folder reused across processes made the iOS host-resource check draw its tab bar's Liquid Glass pill 152 pixels differently with the host's resources added, for a reason not found, so each process keeps its own folder.
 
 - An edited `ForEach` in an iOS `List` is lazy since round 54's second fix pass. With every row after the first deferred (`DUI_IOS_LAZY_ROW_TURNS=deferred`), `expenses` frame 0, its unedited summary list, differs from `swiftc` by 2,269 pixels near its last rows, which the accepted difference of deferred rows covers; with standard turns `expenses`, `edit-button-over-five-thousand-rows` and `lazy-rows-with-delete-and-move` match.
+
+## Package resources (design-system packages)
+
+- Generated asset symbols, such as `Color(.brandPrimary)` and `Image(.badge)`, which Swift Build generates for a package's asset catalog, are rejected: matching Xcode's naming of the symbols exactly (camel case, suffixes such as `Color` dropped, separators, collisions) is not done yet, and a wrong name would accept code `swiftc` rejects. Use `Color("BrandPrimary", bundle: .module)`.
+- `loadModuleResources` reads color sets in sRGB and Display P3 with a dark variant, PNG and JPEG image sets at 1x, 2x and 3x with a template intent, `.xcstrings` without variations and `.lproj` `.strings`. Every other asset form is reported as a `PackageResourceIssue`.
+- Interactive comparisons cannot click a control inside a prebuilt package, and package programs are left out of the iOS accepted batch.

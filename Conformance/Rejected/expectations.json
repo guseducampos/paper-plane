@@ -11224,5 +11224,17 @@
     "code": "typeMismatch",
     "line": 3,
     "swiftcAccepts": false
+  },
+  {
+    "file": "module-bundle-in-a-program.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "main-bundle-in-a-program.swift",
+    "code": "unsupportedMember",
+    "line": 5,
+    "swiftcAccepts": true
   }
 ]

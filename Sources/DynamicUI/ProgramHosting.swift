@@ -15,6 +15,7 @@ extension ProgramSession {
             drawCanvas: { self.canvasDrawing(action: $0, fingerprint: $1, size: $2) },
             lazyRows: lazyRowHandlers
         )
+        model.packageResources = packageResources
         taskReady = { [weak model] event in model?.deliver(event) }
         taskFinished = { [weak model] token in model?.finishTask(token) }
         startPendingTasks()

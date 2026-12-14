@@ -32,13 +32,13 @@ enum PackageFixtures {
     }
 
     static func compile(source: String) throws -> CompileResult {
-        guard let files = try ConformancePackages.files(for: source, packages: root) else { return compileProgram(source: source) }
-        return compileProgram(files: files)
+        guard let input = try ConformancePackages.input(for: source, packages: root) else { return compileProgram(source: source) }
+        return compileProgram(files: input.files, resources: input.resources)
     }
 
     static func run(source: String, capabilities: CapabilityAccess = .none) throws -> RunResult {
-        guard let files = try ConformancePackages.files(for: source, packages: root) else { return runProgram(source: source, capabilities: capabilities) }
-        return runProgram(files: files, capabilities: capabilities)
+        guard let input = try ConformancePackages.input(for: source, packages: root) else { return runProgram(source: source, capabilities: capabilities) }
+        return runProgram(files: input.files, resources: input.resources, capabilities: capabilities)
     }
 
     static func cacheKey(for source: String) -> String {

@@ -35,6 +35,8 @@ final class LoadedImageBox: @unchecked Sendable {
 
 final class RenderShared: @unchecked Sendable {
     var design: DesignTokens
+    var packageResources = PackageResourceSet.none
+    var displayScale: CGFloat = 1
     var owner: AnyObject
     var perform: @MainActor (Int) -> Void
     var performGesture: @MainActor (Int, GesturePayload) -> Void
@@ -145,7 +147,7 @@ final class RenderShared: @unchecked Sendable {
     }
 
     func copy() -> RenderShared {
-        RenderShared(
+        let copied = RenderShared(
             design: design,
             owner: owner,
             perform: perform,
@@ -182,6 +184,9 @@ final class RenderShared: @unchecked Sendable {
             lazyRowUnavailable: lazyRowUnavailable,
             lazyRowNeedsABatch: lazyRowNeedsABatch
         )
+        copied.packageResources = packageResources
+        copied.displayScale = displayScale
+        return copied
     }
 }
 
@@ -241,6 +246,15 @@ struct RenderContext: Equatable {
     var design: DesignTokens {
         get { shared.design }
         set { writableShared().design = newValue }
+    }
+
+    var packageResources: PackageResourceSet {
+        shared.packageResources
+    }
+
+    var displayScale: CGFloat {
+        get { shared.displayScale }
+        set { writableShared().displayScale = newValue }
     }
 
     var owner: AnyObject {
@@ -595,6 +609,8 @@ struct RenderContext: Equatable {
         let sameShared = lhs.shared === rhs.shared
             || (lhs.shared.owner === rhs.shared.owner
                 && lhs.shared.design == rhs.shared.design
+                && lhs.shared.packageResources == rhs.shared.packageResources
+                && lhs.shared.displayScale == rhs.shared.displayScale
                 && lhs.shared.showsNavigationBars == rhs.shared.showsNavigationBars
                 && lhs.shared.isInlineCard == rhs.shared.isInlineCard
                 && lhs.shared.erasesEachNode == rhs.shared.erasesEachNode
@@ -622,6 +638,7 @@ public struct InterpretedView: View {
     let node: ViewNode
     let tokens: RenderContext
     var openURL: OpenURLAction?
+    @Environment(\.displayScale) private var displayScale
 
     public init(
         node: ViewNode,
@@ -640,7 +657,8 @@ public struct InterpretedView: View {
         drawCanvas: (@MainActor (Int, Int, CGSize) -> CanvasDrawing)? = nil,
         reportGeometry: (@MainActor (Int, ViewArgument) -> Void)? = nil,
         recordLayoutStop: (@MainActor (TrapReason) -> Void)? = nil,
-        lazyRows: LazyRowHandlers? = nil
+        lazyRows: LazyRowHandlers? = nil,
+        packageResources: PackageResourceSet = .none
     ) {
         self.init(
             node: node,
@@ -663,6 +681,7 @@ public struct InterpretedView: View {
             recordsLayoutStops: recordLayoutStop != nil,
             lazyRows: lazyRows
         )
+        self.tokens.shared.packageResources = packageResources
     }
 
     init(
@@ -753,7 +772,14 @@ public struct InterpretedView: View {
     }
 
     public var body: some View {
-        SandboxedContent(openURL: openURL) { NodeView(node: node, tokens: tokens) }
+        SandboxedContent(openURL: openURL) { NodeView(node: node, tokens: scaledTokens) }
+    }
+
+    private var scaledTokens: RenderContext {
+        guard !tokens.packageResources.modules.isEmpty, tokens.displayScale != displayScale else { return tokens }
+        var scaled = tokens
+        scaled.displayScale = displayScale
+        return scaled
     }
 }
 
@@ -866,6 +892,7 @@ public final class ProgramModel: ObservableObject {
     }
     #endif
     lazy var presentationGate = PresentationGate { [weak self] failure in self?.stop(with: failure) }
+    public var packageResources = PackageResourceSet.none
 
     public convenience init(
         node: ViewNode?,
@@ -1749,6 +1776,7 @@ private struct RenderSharedKey: Equatable {
     let bridgeShape: BridgeShape
     let ledgerID: ObjectIdentifier?
     let hasControlDecorator: Bool
+    let displayScale: CGFloat
 }
 
 @MainActor
@@ -1764,7 +1792,8 @@ final class TreeDisplay {
         showsNavigationBars: Bool,
         isInlineCard: Bool,
         bridgeShape: BridgeShape,
-        typedChainLedger: TypedChainLedger?
+        typedChainLedger: TypedChainLedger?,
+        displayScale: CGFloat
     ) -> RenderShared {
         let key = RenderSharedKey(
             modelSerial: model.serial,
@@ -1773,7 +1802,8 @@ final class TreeDisplay {
             isInlineCard: isInlineCard,
             bridgeShape: bridgeShape,
             ledgerID: typedChainLedger.map(ObjectIdentifier.init),
-            hasControlDecorator: decorateControl != nil
+            hasControlDecorator: decorateControl != nil,
+            displayScale: displayScale
         )
         if key == cachedKey, let cachedShared {
             if decorateControl != nil {
@@ -1818,6 +1848,8 @@ final class TreeDisplay {
             lazyRowUnavailable: { model.lazyRowUnavailable() },
             lazyRowNeedsABatch: { model.lazyRowNeedsABatch() }
         )
+        shared.packageResources = model.packageResources
+        shared.displayScale = displayScale
         cachedKey = key
         cachedShared = shared
         return shared
@@ -1844,6 +1876,7 @@ public struct ProgramView: View {
     private let bridgeShape: BridgeShape
     private let typedChainLedger: TypedChainLedger?
     private let failureNotice: FailureNotice
+    @Environment(\.displayScale) private var displayScale
 
     public init(
         model: ProgramModel,
@@ -1905,7 +1938,8 @@ public struct ProgramView: View {
                 showsNavigationBars: showsNavigationBars,
                 isInlineCard: cardSizing == .inlineCard,
                 bridgeShape: bridgeShape,
-                typedChainLedger: typedChainLedger
+                typedChainLedger: typedChainLedger,
+                displayScale: displayScale
             )
             InterpretedView(
                 node: node,

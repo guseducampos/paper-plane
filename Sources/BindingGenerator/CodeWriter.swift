@@ -128,7 +128,7 @@ public func writeAPITable(
         var output = ""
         let parameters = entry.parameters.map { parameter in
             let hasDefault = parameter.defaultText != nil
-            return "ViewAPIParameter(label: \(literal(parameter.label)), kind: \(kindCase(parameter.kind)), hasDefault: \(hasDefault), valueType: \(literal(parameter.valueType)), group: \(literal(parameter.group))\(parameter.acceptsDates ? ", acceptsDates: true" : ""))"
+            return "ViewAPIParameter(label: \(literal(parameter.label)), kind: \(kindCase(parameter.kind)), hasDefault: \(hasDefault), valueType: \(literal(parameter.valueType)), group: \(literal(parameter.group))\(parameter.acceptsDates ? ", acceptsDates: true" : "")\(parameter.isResourceBundle ? ", isResourceBundle: true" : ""))"
         }
         output += "ViewAPI(id: \(index), owner: \"\(entry.owner)\", name: \"\(entry.name)\", module: \"\(entry.module)\", "
         output += "isCallable: \(entry.isCallable), isText: \(entry.result == .text), isChartContent: \(entry.result == .chartContent), "
@@ -184,7 +184,7 @@ private func argumentExpression(
     isTypedContent: Bool = false,
     takesBundle: Bool = false
 ) -> String? {
-    if parameter.isResourceBundle { return programResourceBundle }
+    if parameter.isResourceBundle { return "resourceBundle(node.argumentValue(\(index)), tokens)" }
     guard parameter.isSupported else { return nil }
     let accessor: String
     switch parameter.kind {
@@ -283,6 +283,7 @@ private func valueArgumentSwitch(
 }
 
 private func valueCall(_ entry: APIEntry) -> String {
+    if let asset = packageAssetConstructor(entry) { return asset }
     if entry.isInitializer {
         return "\(entry.owner)\(call(entry, firstIndex: 0))"
     }
@@ -361,7 +362,6 @@ private func zeroValue(_ kind: ParameterKind) -> String {
     }
 }
 
-private let programResourceBundle = "programResourceBundle"
 private let hostImageLabel = "image"
 private let systemImageLabel = "systemImage"
 private let titleContentModifiers: Set<String> = ["chartXAxisLabel", "chartYAxisLabel"]
@@ -519,6 +519,7 @@ private func expression(_ entry: APIEntry, plottables: [String: String] = [:], s
     if entry.isStaticMember {
         return constructor(entry)
     }
+    if let asset = packageAssetConstructor(entry) { return asset }
     if entry.isInitializer {
         return "\(entry.owner)\(call(entry, firstIndex: 0, plottables: plottables, style: style, isUnaryContent: isUnaryContent, isTypedContent: isTypedContent))"
     }
@@ -945,4 +946,17 @@ private func ownedChromeCall(_ entry: APIEntry, _ call: String, receiverOnly: St
 private func isCappedLineLimit(_ entry: APIEntry, _ parameter: APIParameter) -> Bool {
     guard entry.owner == "View", entry.name == "lineLimit" else { return false }
     return parameter.kind == .intRange || (parameter.kind == .int && entry.parameters.contains { $0.label == "reservesSpace" })
+}
+
+private func packageAssetConstructor(_ entry: APIEntry) -> String? {
+    guard entry.isInitializer, entry.owner == "Color" || entry.owner == "Image", entry.parameters.first?.kind == .string,
+          let bundle = entry.parameters.firstIndex(where: { $0.isResourceBundle }) else { return nil }
+    let name = "(node.string(0) ?? \"\")"
+    let bundleArgument = "node.argumentValue(\(bundle))"
+    if entry.owner == "Color" {
+        return "packageColor(\(name), \(bundleArgument), tokens)"
+    }
+    let variableValue = entry.parameters.firstIndex { $0.label == "variableValue" }.map { "node.double(\($0))" } ?? "nil"
+    let isDecorative = entry.parameters.first?.label == "decorative"
+    return "packageImage(\(name), \(bundleArgument), decorative: \(isDecorative), variableValue: \(variableValue), tokens)"
 }

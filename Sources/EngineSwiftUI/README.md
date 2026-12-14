@@ -76,6 +76,7 @@ A bridged control can show a value its node no longer holds: typed text that a l
 ## Files
 
 - `InterpretedView.swift`: the hand-written entry point, `DesignTokens`, `SandboxedContent` and `ChildViews`.
+- `PackageAssets.swift`: a package module's resources in the bridge. `resourceBundle` opens the module's strings bundle; `packageColor` draws a color set as `Color(AssetColorStyle)`, a `ShapeStyle` that resolves to the light or dark components by the environment's `colorScheme`, so no AppKit or UIKit color is needed; `packageImage` decodes the image set's file for the display scale with ImageIO (at most 4096 by 4096 pixels, 256 images cached) and draws it at that scale, as a template when the set says so, labeled with its name unless decorative. `RenderShared` carries the program's `PackageResourceSet` and the display scale, which `ProgramView` and `InterpretedView` read from the environment, so a window moving to another screen redraws with the other scale.
 - `ViewSinks.swift`: `BridgeShape`, the `ViewSink` protocol, `ErasingSink`, `ModifierSink`, `renderView`, `specialBuild`, `SlotChildren` and the debug root type record.
 - `ContentUnavailableSearch` in `InterpretedView.swift` draws API -47 as `ContentUnavailableView.search` or `.search(text:)`.
 - `NativeNavigation.swift`: `NativeNavigationRegistry`, `NativeScreenBox` and the scan of a published tree for screens, sites and nested links.

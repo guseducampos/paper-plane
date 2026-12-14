@@ -115,6 +115,9 @@ extension Resolver {
     }
 
     private func score(_ parameter: ViewAPIParameter, _ value: ViewCallValue) -> Int? {
+        if parameter.isResourceBundle {
+            return isModuleBundle(value) ? 2 : nil
+        }
         switch (parameter.kind, value) {
         case (.value, .valueChoice):
             return scoreChoice(parameter, unifiedStyle(value, valueType: parameter.valueType) ?? value)

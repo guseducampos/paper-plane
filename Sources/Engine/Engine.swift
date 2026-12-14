@@ -16,6 +16,8 @@ import EngineVM
 @_exported import struct EngineVM.ViewNode
 @_exported import enum EngineVM.ViewArgument
 @_exported import enum EngineVM.ProgramChrome
+@_exported import struct EngineBytecode.PackageResourceSet
+@_exported import struct EngineBytecode.ModuleResources
 @_exported import enum EngineVM.ProgramEvent
 @_exported import struct EngineVM.GesturePayload
 @_exported import struct EngineVM.CanvasDrawing
@@ -65,6 +67,7 @@ public struct CompiledProgram: Sendable {
     let program: Program
     let map: SourceMap
     var literalURLs: [LiteralURL] = []
+    public var packageResources: PackageResourceSet = .none
 
     public func networkWarnings(for policy: NetworkPolicy) -> [NetworkWarning] {
         literalURLs.compactMap { literal in
@@ -103,7 +106,7 @@ public struct CompileTimings: Sendable {
 
 private enum CompilationInput: Sendable {
     case single(String)
-    case multiple([SourceFile])
+    case multiple([SourceFile], PackageResourceSet)
 }
 
 private final class CompilationJob: @unchecked Sendable {
@@ -189,8 +192,8 @@ public func compileProgram(source: String, system: SystemVersion? = nil, platfor
     compileProgramTimed(source: source, system: system, platform: platform).result
 }
 
-public func compileProgram(files: [SourceFile], system: SystemVersion? = nil, platform: TargetPlatform = .current) -> CompileResult {
-    compileProgramTimed(files: files, system: system, platform: platform).result
+public func compileProgram(files: [SourceFile], resources: PackageResourceSet = .none, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> CompileResult {
+    compileProgramTimed(files: files, resources: resources, system: system, platform: platform).result
 }
 
 public func compileProgramTimed(source: String, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings) {
@@ -198,9 +201,9 @@ public func compileProgramTimed(source: String, system: SystemVersion? = nil, pl
     return CompilationPool.shared.compile(input: .single(source), system: target, platform: platform)
 }
 
-public func compileProgramTimed(files: [SourceFile], system: SystemVersion? = nil, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings) {
+public func compileProgramTimed(files: [SourceFile], resources: PackageResourceSet = .none, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings) {
     let target = targetVersion(system, platform: platform)
-    return CompilationPool.shared.compile(input: .multiple(files), system: target, platform: platform)
+    return CompilationPool.shared.compile(input: .multiple(files, resources), system: target, platform: platform)
 }
 
 private func targetVersion(_ requested: SystemVersion?, platform: TargetPlatform) -> SystemVersion {
@@ -228,17 +231,19 @@ private func compileOnCurrentThread(input: CompilationInput, system: SystemVersi
 private func compileStages(input: CompilationInput, system: SystemVersion, platform: TargetPlatform) -> (CompileResult, StageTimings) {
     let start = ContinuousClock.now
     let parsed: ParsedSource
+    var resources = PackageResourceSet.none
     switch input {
     case .single(let source):
         parsed = parse(source: source)
-    case .multiple(let files):
+    case .multiple(let files, let packageResources):
         parsed = parse(files: files)
+        resources = packageResources
     }
     let parsedAt = ContinuousClock.now
     guard parsed.diagnostics.isEmpty else {
         return (.rejected(parsed.diagnostics), StageTimings(parse: parsedAt - start, resolve: .zero, emit: .zero))
     }
-    let resolution = resolve(parsed, system: system, platform: platform)
+    let resolution = resolve(parsed, system: system, platform: platform, resourceModules: resources.moduleNames)
     let resolvedAt = ContinuousClock.now
     guard let resolved = resolution.program else {
         return (.rejected(resolution.diagnostics), StageTimings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: .zero))
@@ -246,7 +251,7 @@ private func compileStages(input: CompilationInput, system: SystemVersion, platf
     let compilation = compile(resolved, map: parsed.map)
     let measured = StageTimings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: ContinuousClock.now - resolvedAt)
     guard let program = compilation.program else { return (.rejected(compilation.diagnostics), measured) }
-    return (.compiled(CompiledProgram(program: program, map: parsed.map, literalURLs: resolution.literalURLs)), measured)
+    return (.compiled(CompiledProgram(program: program, map: parsed.map, literalURLs: resolution.literalURLs, packageResources: resources)), measured)
 }
 
 public func runProgram(
@@ -266,12 +271,13 @@ public func runProgram(
 
 public func runProgram(
     files: [SourceFile],
+    resources: PackageResourceSet = .none,
     limits: ResourceLimits = ResourceLimits(),
     stepQuantum: Int = .max,
     network: NetworkAccess = .none,
     capabilities: CapabilityAccess = .none
 ) -> RunResult {
-    switch compileProgram(files: files) {
+    switch compileProgram(files: files, resources: resources) {
     case .rejected(let diagnostics):
         return RunResult(output: "", outcome: .rejected(diagnostics))
     case .compiled(let compiled):
@@ -457,6 +463,7 @@ enum RunEnd {
 public final class ProgramSession {
     let machine: Machine
     public let chrome: ProgramChrome
+    public let packageResources: PackageResourceSet
     private let map: SourceMap
     private let eventSteps: Int
     private let stepQuantum: Int
@@ -523,6 +530,7 @@ public final class ProgramSession {
         capabilityAccess = capabilities
         settingsStore = settings
         machine = Machine(program: compiled.program, limits: limits)
+        packageResources = compiled.packageResources
         machine.buildsLazyRowsOnDemand = lazyRows == .onDemand
         machine.drawsNavigationNatively = chrome == .native
         map = compiled.map
@@ -1606,8 +1614,8 @@ public func measureLeaks(source: String) -> LeakReport? {
     return measureLeaks(compiled)
 }
 
-public func measureLeaks(files: [SourceFile]) -> LeakReport? {
-    guard case .compiled(let compiled) = compileProgram(files: files) else { return nil }
+public func measureLeaks(files: [SourceFile], resources: PackageResourceSet = .none) -> LeakReport? {
+    guard case .compiled(let compiled) = compileProgram(files: files, resources: resources) else { return nil }
     return measureLeaks(compiled)
 }
 

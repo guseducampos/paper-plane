@@ -1,0 +1,320 @@
+import CryptoKit
+import EngineBytecode
+import Foundation
+
+public struct PackageResourceIssue: Error, Sendable, Equatable, CustomStringConvertible {
+    public let file: String
+    public let reason: String
+
+    public var description: String {
+        "\(file): \(reason)"
+    }
+}
+
+public struct PackageResourceLoadResult: Sendable {
+    public let resources: ModuleResources
+    public let issues: [PackageResourceIssue]
+}
+
+private let supportedImageExtensions: Set<String> = ["png", "jpg", "jpeg"]
+private let supportedColorSpaces: [String: AssetColorSpace] = ["srgb": .sRGB, "display-p3": .displayP3]
+
+public func loadModuleResources(module: String, from directory: URL, developmentRegion: String = "en", cacheRoot: URL? = nil) throws -> PackageResourceLoadResult {
+    var reader = ModuleResourceReader(root: directory)
+    reader.read()
+    let bundle = try writeStringsBundle(
+        module: module,
+        tables: reader.tables,
+        developmentRegion: developmentRegion,
+        cacheRoot: cacheRoot ?? FileManager.default.temporaryDirectory.appending(path: "DynamicUI-Packages", directoryHint: .isDirectory)
+    )
+    let resources = ModuleResources(module: module, bundleDirectory: bundle, colors: reader.colors, images: reader.images)
+    return PackageResourceLoadResult(resources: resources, issues: reader.issues)
+}
+
+private struct ModuleResourceReader {
+    let root: URL
+    var colors: [String: AssetColor] = [:]
+    var images: [String: AssetImage] = [:]
+    var tables: [String: [String: [String: String]]] = [:]
+    var issues: [PackageResourceIssue] = []
+
+    init(root: URL) {
+        self.root = root
+    }
+
+    mutating func read() {
+        for url in children(of: root) {
+            readItem(url)
+        }
+    }
+
+    private mutating func readItem(_ url: URL) {
+        switch url.pathExtension {
+        case "swift":
+            return
+        case "xcassets":
+            readCatalogFolder(url)
+        case "xcstrings":
+            readStringCatalog(url)
+        case "lproj":
+            readLocalizationFolder(url)
+        default:
+            if isDirectory(url) {
+                for child in children(of: url) { readItem(child) }
+            }
+        }
+    }
+
+    private mutating func readCatalogFolder(_ folder: URL) {
+        for item in children(of: folder) where isDirectory(item) {
+            let name = item.deletingPathExtension().lastPathComponent
+            switch item.pathExtension {
+            case "colorset": readColorSet(item, named: name)
+            case "imageset": readImageSet(item, named: name)
+            case "":
+                if contents(of: item)?["properties"].flatMap({ ($0 as? [String: Any])?["provides-namespace"] as? Bool }) == true {
+                    issue(item, "a folder that provides a namespace, whose assets the engine would name differently")
+                } else {
+                    readCatalogFolder(item)
+                }
+            default:
+                issue(item, "a .\(item.pathExtension) asset, which the engine does not read; it reads color sets and image sets")
+            }
+        }
+    }
+
+    private mutating func readColorSet(_ folder: URL, named name: String) {
+        guard claim(name, folder) else { return }
+        guard let entries = contents(of: folder)?["colors"] as? [[String: Any]] else {
+            issue(folder, "a color set without colors")
+            return
+        }
+        var any: AssetColorComponents?
+        var light: AssetColorComponents?
+        var dark: AssetColorComponents?
+        for entry in entries {
+            guard (entry["idiom"] as? String ?? "universal") == "universal", entry["display-gamut"] == nil, entry["locale"] == nil else {
+                issue(folder, "a color for one device, gamut or locale; the engine reads universal colors only")
+                return
+            }
+            guard let components = colorComponents(entry["color"], in: folder) else { return }
+            switch luminosity(of: entry, in: folder) {
+            case .some(.none): any = components
+            case .some(.some("light")): light = components
+            case .some(.some("dark")): dark = components
+            default: return
+            }
+        }
+        guard let resolved = light ?? any else {
+            issue(folder, "a color set without a color for any appearance")
+            return
+        }
+        colors[name] = AssetColor(any: resolved, dark: dark)
+    }
+
+    private mutating func luminosity(of entry: [String: Any], in folder: URL) -> String?? {
+        guard let appearances = entry["appearances"] as? [[String: Any]], !appearances.isEmpty else { return .some(nil) }
+        guard appearances.count == 1, appearances[0]["appearance"] as? String == "luminosity",
+              let value = appearances[0]["value"] as? String, value == "light" || value == "dark" else {
+            issue(folder, "a color for an appearance other than light or dark, such as high contrast")
+            return nil
+        }
+        return .some(value)
+    }
+
+    private mutating func colorComponents(_ value: Any?, in folder: URL) -> AssetColorComponents? {
+        guard let color = value as? [String: Any], let spaceName = color["color-space"] as? String,
+              let components = color["components"] as? [String: Any] else {
+            issue(folder, "a system or reference color, which the engine does not read; give the components")
+            return nil
+        }
+        guard let space = supportedColorSpaces[spaceName] else {
+            issue(folder, "the color space \(spaceName); the engine reads srgb and display-p3")
+            return nil
+        }
+        guard let red = component(components["red"]), let green = component(components["green"]), let blue = component(components["blue"]),
+              let alpha = component(components["alpha"] ?? "1.000") else {
+            issue(folder, "color components the engine cannot read")
+            return nil
+        }
+        guard [red, green, blue, alpha].allSatisfy({ (0...1).contains($0) }) else {
+            issue(folder, "a component outside 0 to 1, which only an extended color space allows")
+            return nil
+        }
+        return AssetColorComponents(space: space, red: red, green: green, blue: blue, alpha: alpha)
+    }
+
+    private func component(_ value: Any?) -> Double? {
+        if let number = value as? Double { return number }
+        guard let text = (value as? String)?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
+        if text.lowercased().hasPrefix("0x") {
+            return UInt8(text.dropFirst(2), radix: 16).map { Double($0) / 255 }
+        }
+        if text.contains(".") {
+            return Double(text)
+        }
+        return UInt8(text).map { Double($0) / 255 }
+    }
+
+    private mutating func readImageSet(_ folder: URL, named name: String) {
+        guard claim(name, folder) else { return }
+        guard let description = contents(of: folder), let entries = description["images"] as? [[String: Any]] else {
+            issue(folder, "an image set without images")
+            return
+        }
+        let properties = description["properties"] as? [String: Any] ?? [:]
+        let knownProperties: Set<String> = ["template-rendering-intent"]
+        if let unknown = properties.keys.sorted().first(where: { !knownProperties.contains($0) }) {
+            issue(folder, "the image set property \(unknown), which the engine does not read")
+            return
+        }
+        let intent = properties["template-rendering-intent"] as? String ?? "original"
+        guard intent == "template" || intent == "original" else {
+            issue(folder, "the rendering intent \(intent); the engine reads template and original")
+            return
+        }
+        var variants: [AssetImageVariant] = []
+        for entry in entries {
+            guard let filename = entry["filename"] as? String else { continue }
+            let knownKeys: Set<String> = ["filename", "idiom", "scale"]
+            if let unknown = entry.keys.sorted().first(where: { !knownKeys.contains($0) }) {
+                issue(folder, "an image with \(unknown), such as an appearance, a size class or a locale, which the engine does not read")
+                return
+            }
+            guard (entry["idiom"] as? String ?? "universal") == "universal" else {
+                issue(folder, "an image for one device; the engine reads universal images only")
+                return
+            }
+            let file = folder.appending(path: filename)
+            guard supportedImageExtensions.contains(file.pathExtension.lowercased()) else {
+                issue(folder, "the image file \(filename); the engine reads PNG and JPEG images")
+                return
+            }
+            let scaleText = entry["scale"] as? String ?? "1x"
+            guard let scale = Int(scaleText.dropLast()), scaleText.hasSuffix("x"), (1...3).contains(scale) else {
+                issue(folder, "the scale \(scaleText); the engine reads 1x, 2x and 3x")
+                return
+            }
+            guard FileManager.default.fileExists(atPath: file.path) else {
+                issue(folder, "the missing image file \(filename)")
+                return
+            }
+            variants.append(AssetImageVariant(scale: scale, file: file))
+        }
+        guard !variants.isEmpty, Set(variants.map(\.scale)).count == variants.count else {
+            issue(folder, variants.isEmpty ? "an image set without image files" : "an image set with two images for one scale")
+            return
+        }
+        images[name] = AssetImage(variants: variants, isTemplate: intent == "template")
+    }
+
+    private mutating func readStringCatalog(_ file: URL) {
+        guard let data = try? Data(contentsOf: file), let catalog = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let strings = catalog["strings"] as? [String: Any] else {
+            issue(file, "a string catalog the engine cannot read")
+            return
+        }
+        let table = file.deletingPathExtension().lastPathComponent
+        let sourceLanguage = catalog["sourceLanguage"] as? String ?? "en"
+        for key in strings.keys.sorted() {
+            let entry = strings[key] as? [String: Any] ?? [:]
+            if entry["shouldTranslate"] as? Bool == false { continue }
+            let localizations = entry["localizations"] as? [String: Any] ?? [:]
+            if localizations[sourceLanguage] == nil {
+                tables[sourceLanguage, default: [:]][table, default: [:]][key] = key
+            }
+            for language in localizations.keys.sorted() {
+                guard let localization = localizations[language] as? [String: Any],
+                      let unit = localization["stringUnit"] as? [String: Any], let value = unit["value"] as? String,
+                      localization.keys.allSatisfy({ $0 == "stringUnit" }) else {
+                    issue(file, "the string \(key) in \(language), whose plural or device variations the engine does not read")
+                    continue
+                }
+                tables[language, default: [:]][table, default: [:]][key] = value
+            }
+        }
+    }
+
+    private mutating func readLocalizationFolder(_ folder: URL) {
+        let language = folder.deletingPathExtension().lastPathComponent
+        for file in children(of: folder) {
+            guard file.pathExtension == "strings" else {
+                issue(file, "a localized .\(file.pathExtension) file; the engine reads .strings files")
+                continue
+            }
+            guard let data = try? Data(contentsOf: file),
+                  let table = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: String] else {
+                issue(file, "a .strings file the engine cannot read")
+                continue
+            }
+            tables[language, default: [:]][file.deletingPathExtension().lastPathComponent, default: [:]].merge(table) { _, new in new }
+        }
+    }
+
+    private mutating func claim(_ name: String, _ folder: URL) -> Bool {
+        guard colors[name] == nil, images[name] == nil else {
+            issue(folder, "a second asset named \(name)")
+            return false
+        }
+        return true
+    }
+
+    private mutating func issue(_ url: URL, _ reason: String) {
+        let relative = url.path.hasPrefix(root.path) ? String(url.path.dropFirst(root.path.count + 1)) : url.lastPathComponent
+        issues.append(PackageResourceIssue(file: relative, reason: reason))
+    }
+
+    private func contents(of folder: URL) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: folder.appending(path: "Contents.json")) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    private func children(of folder: URL) -> [URL] {
+        let items = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
+        return items.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    private func isDirectory(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+    }
+}
+
+private func writeStringsBundle(module: String, tables: [String: [String: [String: String]]], developmentRegion: String, cacheRoot: URL) throws -> URL {
+    var hasher = SHA256()
+    hasher.update(data: Data("\(module)\n\(developmentRegion)\n".utf8))
+    for language in tables.keys.sorted() {
+        for table in (tables[language] ?? [:]).keys.sorted() {
+            for (key, value) in (tables[language]?[table] ?? [:]).sorted(by: { $0.key < $1.key }) {
+                hasher.update(data: Data("\(language)\u{0}\(table)\u{0}\(key)\u{0}\(value)\u{0}".utf8))
+            }
+        }
+    }
+    let digest = hasher.finalize().prefix(12).map { String(format: "%02x", $0) }.joined()
+    let bundle = cacheRoot.appending(path: "\(module)-\(digest).bundle", directoryHint: .isDirectory)
+    let manager = FileManager.default
+    if manager.fileExists(atPath: bundle.appending(path: "Contents/Info.plist").path) {
+        return bundle
+    }
+    let staging = cacheRoot.appending(path: ".staging-\(UUID().uuidString).bundle", directoryHint: .isDirectory)
+    let resources = staging.appending(path: "Contents/Resources", directoryHint: .isDirectory)
+    try manager.createDirectory(at: resources, withIntermediateDirectories: true)
+    let info: [String: Any] = [
+        "CFBundleDevelopmentRegion": developmentRegion,
+        "CFBundleIdentifier": "dynamicui.package.\(module)",
+        "CFBundleInfoDictionaryVersion": "6.0",
+        "CFBundlePackageType": "BNDL",
+    ]
+    try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: staging.appending(path: "Contents/Info.plist"))
+    for (language, languageTables) in tables {
+        let folder = resources.appending(path: "\(language).lproj", directoryHint: .isDirectory)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (table, strings) in languageTables {
+            try PropertyListSerialization.data(fromPropertyList: strings, format: .xml, options: 0).write(to: folder.appending(path: "\(table).strings"))
+        }
+    }
+    if (try? manager.moveItem(at: staging, to: bundle)) == nil {
+        try? manager.removeItem(at: staging)
+    }
+    return bundle
+}

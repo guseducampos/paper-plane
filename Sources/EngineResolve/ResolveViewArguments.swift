@@ -199,6 +199,9 @@ extension Resolver {
     }
 
     func viewArgument(_ argument: ViewCallArgument, parameter: ViewAPIParameter, at: Int32) throws -> Expr {
+        if parameter.isResourceBundle {
+            return try moduleBundleArgument(at: position(of: argument.syntax))
+        }
         let kind = parameter.kind
         if kind == .viewValue {
             return try viewValueArgument(argument, at: at)

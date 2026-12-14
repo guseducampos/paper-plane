@@ -38,6 +38,7 @@ struct ViewAPIParameter {
     let valueType: String?
     let group: String?
     var acceptsDates = false
+    var isResourceBundle = false
 }
 
 struct OrderedNumberParameters {

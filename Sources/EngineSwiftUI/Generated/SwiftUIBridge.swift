@@ -5656,12 +5656,12 @@ private func value136(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
 
 @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
 private func view137<S: ViewSink>(_ node: ViewNode, _ tokens: RenderContext, _ sink: S) -> S.Result {
-    sink.take(Color((node.string(0) ?? ""), bundle: programResourceBundle))
+    sink.take(packageColor((node.string(0) ?? ""), node.argumentValue(1), tokens))
 }
 
 @MainActor @inline(never)
 private func value137(_ node: ViewNode, _ tokens: RenderContext) -> Color? {
-    Color((node.string(0) ?? ""), bundle: programResourceBundle)
+    packageColor((node.string(0) ?? ""), node.argumentValue(1), tokens)
 }
 
 @MainActor @inline(never) @_semantics("optimize.sil.specialize.generic.never")
@@ -6173,22 +6173,22 @@ private func image261(_ node: ViewNode, _ tokens: RenderContext) -> Image {
 
 @MainActor @inline(never)
 private func image262(_ node: ViewNode, _ tokens: RenderContext) -> Image {
-    Image((node.string(0) ?? ""), bundle: programResourceBundle)
+    packageImage((node.string(0) ?? ""), node.argumentValue(1), decorative: false, variableValue: nil, tokens)
 }
 
 @MainActor @inline(never)
 private func image264(_ node: ViewNode, _ tokens: RenderContext) -> Image {
-    Image((node.string(0) ?? ""), variableValue: node.double(1), bundle: programResourceBundle)
+    packageImage((node.string(0) ?? ""), node.argumentValue(2), decorative: false, variableValue: node.double(1), tokens)
 }
 
 @MainActor @inline(never)
 private func image270(_ node: ViewNode, _ tokens: RenderContext) -> Image {
-    Image(decorative: (node.string(0) ?? ""), bundle: programResourceBundle)
+    packageImage((node.string(0) ?? ""), node.argumentValue(1), decorative: true, variableValue: nil, tokens)
 }
 
 @MainActor @inline(never)
 private func image271(_ node: ViewNode, _ tokens: RenderContext) -> Image {
-    Image(decorative: (node.string(0) ?? ""), variableValue: node.double(1), bundle: programResourceBundle)
+    packageImage((node.string(0) ?? ""), node.argumentValue(2), decorative: true, variableValue: node.double(1), tokens)
 }
 
 @MainActor @inline(never)
@@ -7485,7 +7485,7 @@ private func text519(_ node: ViewNode, _ tokens: RenderContext) -> Text {
 
 @MainActor @inline(never)
 private func text520(_ node: ViewNode, _ tokens: RenderContext) -> Text {
-    Text((node.key(0, tokens) ?? LocalizedStringKey("")), tableName: node.string(1), bundle: programResourceBundle)
+    Text((node.key(0, tokens) ?? LocalizedStringKey("")), tableName: node.string(1), bundle: resourceBundle(node.argumentValue(2), tokens))
 }
 
 @MainActor @inline(never)

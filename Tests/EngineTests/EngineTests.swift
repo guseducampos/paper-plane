@@ -34,17 +34,17 @@ private func load(_ url: URL) throws -> String {
 
 private let conformancePackages = repositoryRoot.appending(path: "Conformance/Packages")
 
-private func packageFiles(of source: String) throws -> [SourceFile]? {
-    try ConformancePackages.files(for: source, packages: conformancePackages)
+private func packageInput(of source: String) throws -> ConformancePackageInput? {
+    try ConformancePackages.input(for: source, packages: conformancePackages)
 }
 
 private func compileCorpusProgram(_ source: String) throws -> CompileResult {
-    try packageFiles(of: source).map { compileProgram(files: $0) } ?? compileProgram(source: source)
+    try packageInput(of: source).map { compileProgram(files: $0.files, resources: $0.resources) } ?? compileProgram(source: source)
 }
 
 private func runCorpusProgram(_ source: String, stepQuantum: Int = .max, capabilities: CapabilityAccess) throws -> RunResult {
-    guard let files = try packageFiles(of: source) else { return runProgram(source: source, stepQuantum: stepQuantum, capabilities: capabilities) }
-    return runProgram(files: files, stepQuantum: stepQuantum, capabilities: capabilities)
+    guard let input = try packageInput(of: source) else { return runProgram(source: source, stepQuantum: stepQuantum, capabilities: capabilities) }
+    return runProgram(files: input.files, resources: input.resources, stepQuantum: stepQuantum, capabilities: capabilities)
 }
 
 private let programsWithReferenceCycles: Set<String> = ["self-referencing-closure.swift"]
@@ -52,7 +52,7 @@ private let programsWithReferenceCycles: Set<String> = ["self-referencing-closur
 @Test(arguments: corpusPrograms("Accepted").filter { !programsWithReferenceCycles.contains($0.lastPathComponent) })
 func acceptedProgramsLeakNoHeapObjects(program: URL) throws {
     let source = try load(program)
-    let report = try #require(try packageFiles(of: source).map { measureLeaks(files: $0) } ?? measureLeaks(source: source))
+    let report = try #require(try packageInput(of: source).map { measureLeaks(files: $0.files, resources: $0.resources) } ?? measureLeaks(source: source))
     #expect(report == LeakReport(liveObjects: 0, liveBytes: 0), "\(program.lastPathComponent)")
 }
 

@@ -16,8 +16,8 @@ public struct Resolution {
     public var literalURLs: [LiteralURL] = []
 }
 
-public func resolve(_ parsed: ParsedSource, system: SystemVersion = .current, platform: TargetPlatform = .current) -> Resolution {
-    let resolver = Resolver(parsed: parsed, system: system, platform: platform)
+public func resolve(_ parsed: ParsedSource, system: SystemVersion = .current, platform: TargetPlatform = .current, resourceModules: [String] = []) -> Resolution {
+    let resolver = Resolver(parsed: parsed, system: system, platform: platform, resourceModules: resourceModules)
     let program = resolver.run(parsed)
     let diagnostics = resolver.diagnostics.sorted { ($0.file ?? "", $0.line, $0.column) < ($1.file ?? "", $1.line, $1.column) }
     return Resolution(program: diagnostics.isEmpty ? program : nil, diagnostics: diagnostics, literalURLs: resolver.literalURLs)
@@ -138,6 +138,7 @@ final class Resolver {
     var publicNominals: Set<ObjectIdentifier> = []
     var isResolvingPublicDefault = false
     var privateProtocolFiles: [String: Int] = [:]
+    let resourceModules: [String]
     var currentFileIndex = 0
     var anyFileImportsSwiftUI = false
     var anyFileImportsCharts = false
@@ -418,7 +419,8 @@ final class Resolver {
     let system: SystemVersion
     let platform: TargetPlatform
 
-    init(parsed: ParsedSource, system: SystemVersion, platform: TargetPlatform = .current) {
+    init(parsed: ParsedSource, system: SystemVersion, platform: TargetPlatform = .current, resourceModules: [String] = []) {
+        self.resourceModules = resourceModules
         self.system = system
         self.platform = platform
         self.map = parsed.map

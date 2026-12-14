@@ -65,7 +65,8 @@ func compileInput(_ path: String, includes: LibraryInputs, platform: TargetPlatf
         let rawLines = file.content.split(separator: "\n", omittingEmptySubsequences: false).count
         totalLines += file.content.isEmpty ? 0 : rawLines - (file.content.hasSuffix("\n") ? 1 : 0)
     }
-    let (result, timings) = compileProgramTimed(files: files, platform: platform)
+    guard let resources = readModuleResources(includes.modules) else { return nil }
+    let (result, timings) = compileProgramTimed(files: files, resources: resources, platform: platform)
     return (result, timings, totalLines)
 }
 
@@ -206,7 +207,8 @@ func benchmark(_ path: String, includes: LibraryInputs = LibraryInputs(), engine
     var emitSamples: [Double] = []
     for _ in 0..<50 {
         let start = ContinuousClock.now
-        let (result, timings) = multiFiles.map { compileProgramTimed(files: $0) } ?? compileProgramTimed(source: source)
+        let resources = readModuleResources(includes.modules) ?? .none
+        let (result, timings) = multiFiles.map { compileProgramTimed(files: $0, resources: resources) } ?? compileProgramTimed(source: source)
         compileSamples.append(milliseconds(since: start))
         parseSamples.append(milliseconds(timings.parse))
         resolveSamples.append(milliseconds(timings.resolve))
@@ -285,7 +287,7 @@ func render(_ path: String, includes: LibraryInputs = LibraryInputs(), to imageP
         let drawShape: @MainActor (Int, Int, CGRect) -> [Double] = { session.shapePath(action: $0, fingerprint: $1, in: $2) }
         let drawCanvas: @MainActor (Int, Int, CGSize) -> CanvasDrawing = { session.canvasDrawing(action: $0, fingerprint: $1, size: $2) }
         let settled = drawSettled(session) { node, report, stop in
-            writeSnapshot(of: InterpretedView(node: node, drawShape: drawShape, drawCanvas: drawCanvas, reportGeometry: report, recordLayoutStop: stop, lazyRows: session.lazyRowHandlers), toPath: imagePath)
+            writeSnapshot(of: InterpretedView(node: node, drawShape: drawShape, drawCanvas: drawCanvas, reportGeometry: report, recordLayoutStop: stop, lazyRows: session.lazyRowHandlers, packageResources: session.packageResources), toPath: imagePath)
         }
         if settled?.isSettled == false {
             printError("GeometryReader sizes did not settle within \(maximumSettlingDraws) draws")

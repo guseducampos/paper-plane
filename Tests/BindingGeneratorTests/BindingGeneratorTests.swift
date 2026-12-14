@@ -1045,12 +1045,15 @@ extension ChartContent where Self : VectorizedChartContent {
     let bridge = try String(contentsOf: repositoryRoot.appending(path: "Sources/EngineSwiftUI/Generated/SwiftUIBridge.swift"), encoding: .utf8)
     let lines = bridge.split(separator: "\n").map(String.init)
     let keyLines = lines.filter { $0.contains("node.key(") }
-    let leaking = keyLines.filter { !$0.contains("isolatedText(node.key(") && !$0.contains("node.key(1, tokens).map(isolatedText)") && !$0.contains("bundle: programResourceBundle") }
+    let leaking = keyLines.filter { !$0.contains("isolatedText(node.key(") && !$0.contains("node.key(1, tokens).map(isolatedText)") && !$0.contains("bundle: resourceBundle(node.argumentValue(") }
     #expect(!keyLines.isEmpty)
     #expect(leaking.isEmpty, "keys looked up in the host bundle: \(leaking)")
-    let namedAssets = lines.filter { $0.contains("Image((node.string(0)") || $0.contains("Image(decorative: (node.string(0)") || $0.contains("Color((node.string(0)") }
+    let directAssets = lines.filter { !$0.contains("packageColor(") && !$0.contains("packageImage(") }
+        .filter { $0.contains("Image((node.string(0)") || $0.contains("Image(decorative: (node.string(0)") || $0.contains("Color((node.string(0)") }
+    #expect(directAssets.isEmpty, "assets looked up by SwiftUI in a bundle: \(directAssets)")
+    let namedAssets = lines.filter { $0.contains("packageColor(") || $0.contains("packageImage(") }
     #expect(!namedAssets.isEmpty)
-    #expect(namedAssets.allSatisfy { $0.contains("bundle: programResourceBundle") }, "assets looked up in the host bundle: \(namedAssets)")
+    #expect(namedAssets.allSatisfy { $0.contains("node.argumentValue(") }, "assets looked up without the program's resources: \(namedAssets)")
     let imageNames = lines.filter { $0.contains("image: ") && !$0.contains("systemImage: ") && $0.contains("node.string(") }
     #expect(imageNames.allSatisfy { $0.contains("programImageResource(") }, "image names looked up in the host bundle: \(imageNames)")
     #expect(!bridge.contains("Font.custom("))
@@ -1082,7 +1085,7 @@ extension ChartContent where Self : VectorizedChartContent {
     }
     """])
     let bridge = writeBridge(reader.entries)
-    #expect(bridge.contains(".named((node.string(1) ?? \"\"), bundle: programResourceBundle)"))
+    #expect(bridge.contains(".named((node.string(1) ?? \"\"), bundle: resourceBundle(node.argumentValue(2), tokens))"))
     #expect(bridge.contains(".titled(isolatedText(node.key(1, tokens) ?? LocalizedStringKey(\"\")))"))
 }
 

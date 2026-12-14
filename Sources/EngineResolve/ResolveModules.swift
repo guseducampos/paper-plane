@@ -417,3 +417,20 @@ extension Resolver {
         return file != currentFileIndex
     }
 }
+
+extension Resolver {
+    func isModuleBundle(_ value: ViewCallValue) -> Bool {
+        guard case .valueMember(let base, "module") = value else { return false }
+        return base == nil || base == "Bundle"
+    }
+
+    func moduleBundleArgument(at: Int32) throws -> Expr {
+        guard let module = currentModule else {
+            throw failure(.unsupportedMember, at: at, item: "Bundle.module outside a package module", alternative: "only a package with resources has Bundle.module; a program's own code has no resources")
+        }
+        guard let index = resourceModules.firstIndex(of: module) else {
+            throw failure(.unsupportedMember, at: at, item: "Bundle.module in module \(module), which has no resources", alternative: "add the package's resources, or leave the bundle out")
+        }
+        return Expr(.integerLiteral(index, Double(index)), type: .int, position: at)
+    }
+}
