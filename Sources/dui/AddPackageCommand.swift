@@ -31,11 +31,11 @@ private struct ImportedPackage {
 func addPackage(fromSwiftPackage path: String, output: String?) -> Int32 {
     let packageRoot = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
     let outputRoot = URL(fileURLWithPath: output ?? FileManager.default.currentDirectoryPath, isDirectory: true).standardizedFileURL
-    let outputExisted = FileManager.default.fileExists(atPath: outputRoot.path)
+    let firstCreatedFolder = highestMissingFolder(of: outputRoot)
     var succeeded = false
     defer {
-        if !succeeded, !outputExisted, (try? FileManager.default.contentsOfDirectory(atPath: outputRoot.path))?.isEmpty == true {
-            try? FileManager.default.removeItem(at: outputRoot)
+        if !succeeded, let firstCreatedFolder, holdsOnlyEmptyFolders(firstCreatedFolder) {
+            try? FileManager.default.removeItem(at: firstCreatedFolder)
         }
     }
     do {
@@ -126,7 +126,7 @@ private func importedPackage(from manifest: [String: Any], root: URL) throws -> 
     guard let system = macOSDeploymentTarget(of: manifest) else {
         throw PackageImportFailure(description: "\(name) declares no macOS platform; add platforms: [.macOS(.v26)], since SwiftPM's default deployment target has none of the SwiftUI the engine reads")
     }
-    let sourceFolder = predefinedSourceFolders.first { FileManager.default.fileExists(atPath: root.appending(path: $0).path) } ?? "Sources"
+    let sourceFolder = predefinedSourceFolders.first { isFolder(root.appending(path: $0)) } ?? "Sources"
     let imported = try ordered.map { try manifestTarget(byName[$0] ?? [:], named: $0, root: root, sourceFolder: sourceFolder) }
     return ImportedPackage(name: name, defaultLocalization: manifest["defaultLocalization"] as? String, system: system, targets: imported)
 }
@@ -176,6 +176,9 @@ private func manifestTarget(_ target: [String: Any], named name: String, root: U
     let resolvedRoot = root.resolvingSymlinksInPath().pathComponents
     guard directory.resolvingSymlinksInPath().pathComponents.starts(with: resolvedRoot), directory.resolvingSymlinksInPath().pathComponents.count > resolvedRoot.count else {
         throw PackageImportFailure(description: "\(name)'s path \(relativePath) leaves the package")
+    }
+    guard isFolder(directory) else {
+        throw PackageImportFailure(description: "\(name)'s folder \(relativePath) does not exist, so SwiftPM would not find the target either")
     }
     let resources = (target["resources"] as? [[String: Any]]) ?? []
     func paths(for rule: String) -> [String] {
@@ -297,4 +300,25 @@ private func replace(_ destination: URL, with staging: URL, in outputRoot: URL) 
         try? manager.moveItem(at: previous, to: destination)
         throw error
     }
+}
+
+private func isFolder(_ url: URL) -> Bool {
+    var isDirectory: ObjCBool = false
+    return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
+}
+
+private func highestMissingFolder(of folder: URL) -> URL? {
+    var missing: URL?
+    var current = folder
+    while !FileManager.default.fileExists(atPath: current.path), current.pathComponents.count > 1 {
+        missing = current
+        current = current.deletingLastPathComponent()
+    }
+    return missing
+}
+
+private func holdsOnlyEmptyFolders(_ folder: URL) -> Bool {
+    guard isFolder(folder) else { return false }
+    let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey])
+    return enumerator?.allSatisfy { ($0 as? URL).map(isFolder) ?? false } ?? true
 }

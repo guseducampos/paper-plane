@@ -102,11 +102,12 @@ struct PackageImportTests {
     func uncompilablePackagesAreRefused() async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
         let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": "import SwiftUI\n\npublic actor Store {}\n"])
-        let output = try scratchFolder("uncompilable")
+        let scratch = try scratchFolder("uncompilable")
+        let output = scratch.appending(path: "first/second", directoryHint: .isDirectory)
         let added = try await add(package, into: output)
         #expect(added.exit == .exited(1))
         #expect(added.stderrText.contains("Kit/Kit/Kit.swift:3"), "\(added.stderrText)")
-        #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: scratch.path).isEmpty, "the folders dui add created stayed")
     }
 
     @Test("dui add will not replace a folder it did not write")
@@ -204,6 +205,7 @@ struct PackageImportTests {
         let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource])
         let added = try await add(package, into: try scratchFolder("mode"))
         #expect(added.exit == .exited(accepted ? 0 : 1), "\(added.stderrText)")
+        #expect(accepted || added.stderrText.contains("Swift 6 language mode"), "\(added.stderrText)")
     }
 
     @Test("dui add refuses localized resources copied with .copy")
@@ -223,6 +225,11 @@ struct PackageImportTests {
         let package = try swiftPackage(manifest, files: ["Sources/Other/Other.swift": "public let other = 1\n", "src/Kit/Kit.swift": kitSource])
         let added = try await add(package, into: try scratchFolder("srcfolder"))
         #expect(added.exit == .exited(1), "\(added.stderrText)")
+        #expect(added.stderrText.contains("Sources/Kit does not exist"), "\(added.stderrText)")
+        let srcOnly = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
+        let srcPackage = try swiftPackage(srcOnly, files: ["src/Kit/Kit.swift": kitSource])
+        let srcAdded = try await add(srcPackage, into: try scratchFolder("srconly"))
+        #expect(srcAdded.exit == .exited(0), "\(srcAdded.stderrText)")
     }
 
     @Test("dui run refuses two packages that declare one module")
@@ -241,5 +248,11 @@ struct PackageImportTests {
         #expect(run.exit != .exited(0))
         #expect(run.stdout.isEmpty)
         #expect(run.stderrText.contains("given twice"), "\(run.stderrText)")
+        let module = secondOutput.appending(path: "Kit", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: module, withIntermediateDirectories: true)
+        try Data("public let two = 2\n".utf8).write(to: module.appending(path: "Kit.swift"))
+        let mixed = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path, "--package", firstOutput.appending(path: "Kit.duipackage").path, "--module", module.path], timeout: 60)
+        #expect(mixed.exit != .exited(0))
+        #expect(mixed.stderrText.contains("given twice"), "\(mixed.stderrText)")
     }
 }
