@@ -49,7 +49,10 @@ struct PackageImportTests {
         #expect(added.exit == .exited(0), "\(added.stderrText)")
         let package = try DesignSystemPackage(contentsOf: output.appending(path: "DesignKit.duipackage"))
         #expect(package.manifest.defaultLocalization == "en")
-        guard let program = ConformanceLayout.renderedPrograms.first(where: { $0.relativePath == "Rendered/Packages/design-kit-resources.swift" }) else { return }
+        guard let program = ConformanceLayout.renderedPrograms.first(where: { $0.relativePath == "Rendered/Packages/design-kit-resources.swift" }) else {
+            #expect(ProcessInfo.processInfo.environment["DUI_ONLY"] != nil, "Rendered/Packages/design-kit-resources.swift is missing")
+            return
+        }
         let compiled = compileProgram(source: try program.source(), named: PackageFixtures.programFileName, packages: [package])
         try await checkRenderedProgram(program, shape: .processDefault, compiledByEngine: compiled)
     }
@@ -180,5 +183,63 @@ struct PackageImportTests {
         let run = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path, "--package", output.appending(path: "Kit.duipackage").path], timeout: 60)
         #expect(String(decoding: run.stdout, as: UTF8.self) == "kit two\n", "\(run.stderrText)")
         #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).sorted() == ["Kit.duipackage", "main.swift"])
+    }
+
+    @Test("dui add refuses a package that declares no macOS platform, and creates no output folder")
+    func aMissingPlatformIsRefused() async throws {
+        let manifest = kitTarget
+            .replacingOccurrences(of: "    platforms: [.macOS(.v26)],\n", with: "")
+            .replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
+        let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource])
+        let output = try scratchFolder("platform").appending(path: "missing", directoryHint: .isDirectory)
+        let added = try await add(package, into: output)
+        #expect(added.exit == .exited(1))
+        #expect(added.stderrText.contains("macOS platform"), "\(added.stderrText)")
+        #expect(!FileManager.default.fileExists(atPath: output.path))
+    }
+
+    @Test("dui add reads an explicit Swift language mode", arguments: [(".v6", true), (".v5", false)])
+    func explicitLanguageModes(mode: String, accepted: Bool) async throws {
+        let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")],\n    swiftLanguageModes: [\(mode)]")
+        let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource])
+        let added = try await add(package, into: try scratchFolder("mode"))
+        #expect(added.exit == .exited(accepted ? 0 : 1), "\(added.stderrText)")
+    }
+
+    @Test("dui add refuses localized resources copied with .copy")
+    func copiedLocalizationsAreRefused() async throws {
+        let manifest = kitTarget
+            .replacingOccurrences(of: "    name: \"Kit\",", with: "    name: \"Kit\",\n    defaultLocalization: \"en\",")
+            .replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\", resources: [.copy(\"en.lproj\")])]")
+        let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource, "Sources/Kit/en.lproj/Localizable.strings": "\"k\" = \"v\";\n"])
+        let added = try await add(package, into: try scratchFolder("copiedlproj"))
+        #expect(added.exit == .exited(1))
+        #expect(added.stderrText.contains(".copy"), "\(added.stderrText)")
+    }
+
+    @Test("dui add looks for a target in the package's first predefined source folder, as SwiftPM does")
+    func theFirstSourceFolderOfThePackageIsUsed() async throws {
+        let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\"), .target(name: \"Other\")]")
+        let package = try swiftPackage(manifest, files: ["Sources/Other/Other.swift": "public let other = 1\n", "src/Kit/Kit.swift": kitSource])
+        let added = try await add(package, into: try scratchFolder("srcfolder"))
+        #expect(added.exit == .exited(1), "\(added.stderrText)")
+    }
+
+    @Test("dui run refuses two packages that declare one module")
+    func duiRunRefusesRepeatedModules() async throws {
+        let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
+        let first = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": "public let one = 1\n"])
+        let second = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": "public let two = 2\n"])
+        let firstOutput = try scratchFolder("first")
+        let secondOutput = try scratchFolder("second")
+        #expect(try await add(first, into: firstOutput).exit == .exited(0))
+        #expect(try await add(second, into: secondOutput).exit == .exited(0))
+        let program = firstOutput.appending(path: "main.swift")
+        try Data("import Kit\nprint(one, two)\n".utf8).write(to: program)
+        let packages = [firstOutput, secondOutput].flatMap { ["--package", $0.appending(path: "Kit.duipackage").path] }
+        let run = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path] + packages, timeout: 60)
+        #expect(run.exit != .exited(0))
+        #expect(run.stdout.isEmpty)
+        #expect(run.stderrText.contains("given twice"), "\(run.stderrText)")
     }
 }

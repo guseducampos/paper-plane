@@ -2,6 +2,9 @@ import Engine
 import Foundation
 
 private let automaticResourceExtensions: Set<String> = ["xcassets", "xcstrings", "lproj"]
+private let localizedResourceExtensions: Set<String> = ["lproj", "xcstrings", "strings", "stringsdict"]
+private let predefinedSourceFolders = ["Sources", "Source", "src", "srcs"]
+private let dumpPackageTimeout: TimeInterval = 120
 
 struct PackageImportFailure: Error, CustomStringConvertible {
     let description: String
@@ -21,13 +24,20 @@ private struct ManifestTarget {
 private struct ImportedPackage {
     let name: String
     let defaultLocalization: String?
-    let system: SystemVersion?
+    let system: SystemVersion
     let targets: [ManifestTarget]
 }
 
 func addPackage(fromSwiftPackage path: String, output: String?) -> Int32 {
     let packageRoot = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
     let outputRoot = URL(fileURLWithPath: output ?? FileManager.default.currentDirectoryPath, isDirectory: true).standardizedFileURL
+    let outputExisted = FileManager.default.fileExists(atPath: outputRoot.path)
+    var succeeded = false
+    defer {
+        if !succeeded, !outputExisted, (try? FileManager.default.contentsOfDirectory(atPath: outputRoot.path))?.isEmpty == true {
+            try? FileManager.default.removeItem(at: outputRoot)
+        }
+    }
     do {
         let manifest = try dumpPackage(at: packageRoot)
         let imported = try importedPackage(from: manifest, root: packageRoot)
@@ -57,6 +67,7 @@ func addPackage(fromSwiftPackage path: String, output: String?) -> Int32 {
         try replace(destination, with: staging, in: outputRoot)
         let colors = package.resources.modules.reduce(0) { $0 + $1.colors.count }
         let images = package.resources.modules.reduce(0) { $0 + $1.images.count }
+        succeeded = true
         print("wrote \(destination.path): \(package.manifest.modules.count) module\(package.manifest.modules.count == 1 ? "" : "s") (\(package.manifest.modules.joined(separator: ", "))), \(package.files.count) source files, \(colors) colors, \(images) images")
         return 0
     } catch {
@@ -77,8 +88,11 @@ private func dumpPackage(at root: URL) throws -> [String: Any] {
     process.standardOutput = output
     process.standardError = errors
     try process.run()
+    let watchdog = DispatchWorkItem { if process.isRunning { process.terminate() } }
+    DispatchQueue.global().asyncAfter(deadline: .now() + dumpPackageTimeout, execute: watchdog)
     let data = output.fileHandleForReading.readDataToEndOfFile()
     process.waitUntilExit()
+    watchdog.cancel()
     try? errors.close()
     let errorText = (try? String(contentsOf: errorFile, encoding: .utf8)) ?? ""
     guard process.terminationStatus == 0, let manifest = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
@@ -90,7 +104,7 @@ private func dumpPackage(at root: URL) throws -> [String: Any] {
 private func importedPackage(from manifest: [String: Any], root: URL) throws -> ImportedPackage {
     guard let name = manifest["name"] as? String else { throw PackageImportFailure(description: "the manifest has no name") }
     guard isPlainName(name) else {
-        throw PackageImportFailure(description: "the package name \(name.debugDescription) is not a plain name of letters, digits and underscores")
+        throw PackageImportFailure(description: "the package name \(name.debugDescription) is not a plain name of letters, digits, underscores and hyphens")
     }
     try requireSwiftSixMode(manifest, name: name)
     if let dependencies = manifest["dependencies"] as? [Any], !dependencies.isEmpty {
@@ -109,8 +123,12 @@ private func importedPackage(from manifest: [String: Any], root: URL) throws -> 
         ordered.append(next)
         pending += try localDependencies(of: target, named: next)
     }
-    let imported = try ordered.map { try manifestTarget(byName[$0] ?? [:], named: $0, root: root) }
-    return ImportedPackage(name: name, defaultLocalization: manifest["defaultLocalization"] as? String, system: macOSDeploymentTarget(of: manifest), targets: imported)
+    guard let system = macOSDeploymentTarget(of: manifest) else {
+        throw PackageImportFailure(description: "\(name) declares no macOS platform; add platforms: [.macOS(.v26)], since SwiftPM's default deployment target has none of the SwiftUI the engine reads")
+    }
+    let sourceFolder = predefinedSourceFolders.first { FileManager.default.fileExists(atPath: root.appending(path: $0).path) } ?? "Sources"
+    let imported = try ordered.map { try manifestTarget(byName[$0] ?? [:], named: $0, root: root, sourceFolder: sourceFolder) }
+    return ImportedPackage(name: name, defaultLocalization: manifest["defaultLocalization"] as? String, system: system, targets: imported)
 }
 
 private func requireSwiftSixMode(_ manifest: [String: Any], name: String) throws {
@@ -143,7 +161,7 @@ private func localDependencies(of target: [String: Any], named name: String) thr
     }
 }
 
-private func manifestTarget(_ target: [String: Any], named name: String, root: URL) throws -> ManifestTarget {
+private func manifestTarget(_ target: [String: Any], named name: String, root: URL, sourceFolder: String) throws -> ManifestTarget {
     guard target["type"] as? String == "regular" else {
         throw PackageImportFailure(description: "\(name) is a \(target["type"] as? String ?? "special") target; the engine loads Swift library targets only")
     }
@@ -153,7 +171,7 @@ private func manifestTarget(_ target: [String: Any], named name: String, root: U
     if let unknown = target.keys.sorted().first(where: { !knownTargetKeys.contains($0) && !(target[$0] is NSNull) }) {
         throw PackageImportFailure(description: "\(name) uses the target setting \(unknown), which dui add does not read")
     }
-    let relativePath = try targetPath(target, named: name, root: root)
+    let relativePath = target["path"] as? String ?? "\(sourceFolder)/\(name)"
     let directory = root.appending(path: relativePath, directoryHint: .isDirectory).standardizedFileURL
     let resolvedRoot = root.resolvingSymlinksInPath().pathComponents
     guard directory.resolvingSymlinksInPath().pathComponents.starts(with: resolvedRoot), directory.resolvingSymlinksInPath().pathComponents.count > resolvedRoot.count else {
@@ -194,6 +212,9 @@ private func copyTarget(_ target: ManifestTarget, into staging: URL) throws -> [
         guard values.isRegularFile == true else { continue }
         let destination: URL
         if isInside(relative, any: target.copied) {
+            if isLocalizedResource(relative) {
+                throw PackageImportFailure(description: "\(target.name)/\(relative) is a localized resource copied with .copy, which the engine does not read; process it with .process")
+            }
             warnings.append("\(target.name)/\(relative) is a copied resource, which programs cannot read; it was left out")
             continue
         } else if isInside(relative, any: target.processed) || isAutomaticResource(relative) {
@@ -217,6 +238,12 @@ private func isInside(_ relative: String, any paths: [String]) -> Bool {
     }
 }
 
+private func isLocalizedResource(_ relative: String) -> Bool {
+    relative.split(separator: "/").contains { component in
+        localizedResourceExtensions.contains((String(component) as NSString).pathExtension)
+    }
+}
+
 private func isAutomaticResource(_ relative: String) -> Bool {
     relative.split(separator: "/").contains { component in
         automaticResourceExtensions.contains((String(component) as NSString).pathExtension)
@@ -230,7 +257,7 @@ private func requireReplaceable(_ destination: URL) throws {
     }
 }
 
-private func checkCompiles(_ package: DesignSystemPackage, system: SystemVersion?) throws {
+private func checkCompiles(_ package: DesignSystemPackage, system: SystemVersion) throws {
     let imports = package.manifest.modules.map { "import \($0)" }.joined(separator: "\n")
     let entry = SourceFile(name: "PackageCheck.swift", content: imports + "\n")
     guard case .rejected(let diagnostics) = compileProgram(files: [entry], packages: [package], system: system) else { return }
@@ -244,12 +271,6 @@ private func relativePath(of file: URL, in folder: URL) -> String {
     let fileComponents = file.standardizedFileURL.resolvingSymlinksInPath().pathComponents
     let folderComponents = folder.standardizedFileURL.resolvingSymlinksInPath().pathComponents
     return fileComponents.dropFirst(folderComponents.count).joined(separator: "/")
-}
-
-private func targetPath(_ target: [String: Any], named name: String, root: URL) throws -> String {
-    if let path = target["path"] as? String { return path }
-    let conventional = ["Sources", "Source", "src", "srcs"].map { "\($0)/\(name)" }
-    return conventional.first { FileManager.default.fileExists(atPath: root.appending(path: $0).path) } ?? "Sources/\(name)"
 }
 
 private func isPlainName(_ name: String) -> Bool {

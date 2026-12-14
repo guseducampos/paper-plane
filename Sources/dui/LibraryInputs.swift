@@ -70,3 +70,13 @@ func readAllResources(_ inputs: LibraryInputs, packages: [DesignSystemPackage]) 
     guard let modules = readModuleResources(inputs.modules) else { return nil }
     return PackageResourceSet(packages.flatMap(\.resources.modules) + modules.modules)
 }
+
+func refuseRepeatedModules(packages: [DesignSystemPackage], moduleDirectories: [String]) -> Bool {
+    var seen: Set<String> = []
+    let names = packages.flatMap(\.manifest.modules) + moduleDirectories.map { URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL.lastPathComponent }
+    for name in names where !seen.insert(name).inserted {
+        printError("module \(name) is given twice, by two packages or by a package and --module; give each module its own name")
+        return true
+    }
+    return false
+}

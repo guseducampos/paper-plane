@@ -59,7 +59,8 @@ func compileInput(_ path: String, includes: LibraryInputs, platform: TargetPlatf
         let (result, timings) = compileProgramTimed(source: entrySource, platform: platform)
         return (result, timings, lines)
     }
-    guard let packages = readPackages(includes.packages), var files = readIncludedFiles(includes, packages: packages) else { return nil }
+    guard let packages = readPackages(includes.packages), !refuseRepeatedModules(packages: packages, moduleDirectories: includes.modules),
+          var files = readIncludedFiles(includes, packages: packages) else { return nil }
     files.append(SourceFile(name: path, content: entrySource, isLibrary: false))
     var totalLines = 0
     for file in files {
@@ -186,7 +187,7 @@ func median(_ samples: [Double]) -> Double {
 }
 
 func benchmark(_ path: String, includes: LibraryInputs = LibraryInputs(), engineOnly: Bool = false) -> Int32 {
-    guard let source = readSource(path), let packages = readPackages(includes.packages) else { return 2 }
+    guard let source = readSource(path), let packages = readPackages(includes.packages), !refuseRepeatedModules(packages: packages, moduleDirectories: includes.modules) else { return 2 }
     var multiFiles: [SourceFile]?
     var lines = 0
     if includes.isEmpty {

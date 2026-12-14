@@ -104,4 +104,10 @@ struct DesignSystemPackageTests {
             return
         }
     }
+
+    @Test func aPackageOverItsByteLimitIsRefusedBeforeReading() throws {
+        let large = String(repeating: "// padding to pass the byte limit\n", count: DesignSystemPackage.maximumSourceBytes / 30)
+        let root = try packageFolder(manifest: kitManifest, files: ["Modules/Kit/Sources/Kit.swift": kitSource, "Modules/Kit/Sources/Large.swift": large])
+        #expect(failure { try DesignSystemPackage(contentsOf: root) }?.reason.contains("bytes of source") == true)
+    }
 }
