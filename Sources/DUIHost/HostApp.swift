@@ -17,13 +17,17 @@ struct HostRequest {
     let mode: HostMode
     let program: URL
     let results: URL
+    let packages: [URL]
 
     static func fromEnvironment() -> HostRequest? {
         let environment = ProcessInfo.processInfo.environment
         guard let mode = environment["DUI_MODE"].flatMap(HostMode.init(rawValue:)), let program = environment["DUI_PROGRAM"] else { return nil }
         let documents = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Documents")
         let results = documents.appending(path: environment["DUI_RESULTS"] ?? "results")
-        return HostRequest(mode: mode, program: documents.appending(path: program), results: results)
+        let packages = (environment["DUI_PACKAGES"] ?? "")
+            .split(separator: ":")
+            .map { documents.appending(path: String($0)) }
+        return HostRequest(mode: mode, program: documents.appending(path: program), results: results, packages: packages)
     }
 }
 
@@ -84,7 +88,17 @@ final class HostState: ObservableObject {
             finish(log, "cannot read \(request.program.path)")
             return
         }
-        switch compileProgram(source: source) {
+        let packages: [DesignSystemPackage]
+        do {
+            packages = try request.packages.map { try DesignSystemPackage(contentsOf: $0) }
+        } catch {
+            finish(log, "cannot load package: \(error)")
+            return
+        }
+        let compiledResult = packages.isEmpty
+            ? compileProgram(source: source)
+            : compileProgram(source: source, packages: packages)
+        switch compiledResult {
         case .rejected(let diagnostics):
             log.write(describe(diagnostics), to: "diagnostics.txt")
             message = describe(diagnostics)
