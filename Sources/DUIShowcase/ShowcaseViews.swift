@@ -134,6 +134,7 @@ struct ShowcaseDetailStage: View {
                     openURL: { host.recordOpenURL($0) }
                 )
                 .id(model.serial)
+                .transition(.opacity)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .background(cardSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
@@ -147,6 +148,21 @@ struct ShowcaseDetailStage: View {
                 #else
                 .padding(18)
                 #endif
+            } else if !host.streamedSections.isEmpty {
+                streamedSectionsView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(cardSurface)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(.secondary.opacity(0.18), lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
+                    #if os(iOS)
+                    .padding(10)
+                    #else
+                    .padding(18)
+                    #endif
             } else {
                 streamingPlaceholder
             }
@@ -187,6 +203,9 @@ struct ShowcaseDetailStage: View {
                                     openURL: { host.recordOpenURL($0) }
                                 )
                                 .id(model.serial)
+                                .transition(.opacity)
+                            } else if !host.streamedSections.isEmpty {
+                                streamedSectionsView
                             } else {
                                 streamingPlaceholder
                                     .frame(height: 220)
@@ -204,6 +223,7 @@ struct ShowcaseDetailStage: View {
                                 .stroke(.secondary.opacity(0.22), lineWidth: 1)
                         )
                         .shadow(color: .black.opacity(0.07), radius: 12, y: 4)
+                        .animation(.spring(duration: 0.42, bounce: 0.16), value: host.streamedSections.map(\.id))
                     }
                     Spacer()
                 }
@@ -234,6 +254,43 @@ struct ShowcaseDetailStage: View {
             .padding(22)
             #endif
         }
+    }
+
+    private var streamedSectionsView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(host.streamedSections) { section in
+                    ProgramView(
+                        model: section.model,
+                        tokens: host.brandTheme.tokens,
+                        cardSizing: .intrinsic,
+                        openURL: { host.recordOpenURL($0) }
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(
+                        .asymmetric(
+                            insertion: .opacity
+                                .combined(with: .move(edge: .bottom))
+                                .combined(with: .scale(scale: 0.97, anchor: .top)),
+                            removal: .opacity
+                        )
+                    )
+                }
+                if host.streaming.isStreaming {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Streaming next section...")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 2)
+                    .transition(.opacity)
+                }
+            }
+            .padding(18)
+        }
+        .animation(.spring(duration: 0.42, bounce: 0.16), value: host.streamedSections.map(\.id))
     }
 
     private var streamingPlaceholder: some View {

@@ -62,6 +62,12 @@ struct MacShowcaseRootView: View {
         demos.first { $0.id == selectedID } ?? demos.first
     }
 
+    private static func requestedDemoID() -> String? {
+        let args = CommandLine.arguments
+        guard let index = args.firstIndex(of: "--demo"), index + 1 < args.count else { return nil }
+        return args[index + 1]
+    }
+
     var body: some View {
         NavigationSplitView {
             List(selection: $selectedID) {
@@ -135,9 +141,13 @@ struct MacShowcaseRootView: View {
             }
         }
         .onAppear {
-            if selectedID == nil, let first = demos.first {
-                selectedID = first.id
-                host.select(first)
+            if selectedID == nil {
+                let requested = Self.requestedDemoID()
+                let initial = requested.flatMap { id in demos.first { $0.id == id } } ?? demos.first
+                if let initial {
+                    selectedID = initial.id
+                    host.select(initial)
+                }
             }
         }
         .onChange(of: selectedID) { _, newValue in

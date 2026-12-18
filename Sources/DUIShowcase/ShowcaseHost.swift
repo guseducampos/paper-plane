@@ -103,6 +103,11 @@ public struct StreamingTelemetry: Sendable {
     public var status = ""
 }
 
+public struct StreamedSectionItem: Identifiable {
+    public let id: String
+    public let model: ProgramModel
+}
+
 private final class CallbackHostProvider: HostProvider, @unchecked Sendable {
     private let handler: @Sendable (HostAction) -> Void
 
@@ -123,6 +128,7 @@ private final class CallbackHostProvider: HostProvider, @unchecked Sendable {
 @MainActor
 public final class ShowcaseHost: ObservableObject {
     @Published public var model: ProgramModel?
+    @Published public var streamedSections: [StreamedSectionItem] = []
     @Published public var diagnostics: [Diagnostic] = []
     @Published public var runtimeFailure: ProgramFailure?
     @Published public var compileTimings: CompileTimings?
@@ -141,6 +147,7 @@ public final class ShowcaseHost: ObservableObject {
 
     public private(set) var currentDemo: ShowcaseDemo?
     private var session: ProgramSession?
+    private var streamedSessions: [ProgramSession] = []
     private var streamingTask: Task<Void, Never>?
     private var outputPollTask: Task<Void, Never>?
 
@@ -149,6 +156,7 @@ public final class ShowcaseHost: ObservableObject {
     public func select(_ demo: ShowcaseDemo) {
         streamingTask?.cancel()
         outputPollTask?.cancel()
+        clearStreamedSections()
         currentDemo = demo
         editableFiles = demo.files
         selectedFileIndex = max(demo.files.count - 1, 0)
@@ -157,17 +165,23 @@ public final class ShowcaseHost: ObservableObject {
         stdoutLines = []
         streaming = StreamingTelemetry()
         appendEvent(.system, "Loaded \(demo.title) (\(demo.files.count) \(demo.files.count == 1 ? "file" : "files"))")
-        compileAndRun(files: demo.files)
+        if demo.autoStreamOnSelect {
+            replayStreaming()
+        } else {
+            compileAndRun(files: demo.files)
+        }
     }
 
     public func recompileEditedFiles() {
         streamingTask?.cancel()
+        clearStreamedSections()
         streaming = StreamingTelemetry()
         compileAndRun(files: editableFiles)
     }
 
     public func resetSession() {
         guard let demo = currentDemo else { return }
+        clearStreamedSections()
         editableFiles = demo.files
         selectedFileIndex = max(demo.files.count - 1, 0)
         chatFollowUps = []
@@ -178,6 +192,7 @@ public final class ShowcaseHost: ObservableObject {
 
     public func applyCapabilityToggles() {
         streamingTask?.cancel()
+        clearStreamedSections()
         compileAndRun(files: editableFiles)
     }
 
@@ -199,6 +214,8 @@ public final class ShowcaseHost: ObservableObject {
         guard !editableFiles.isEmpty else { return }
         streamingTask?.cancel()
         outputPollTask?.cancel()
+        clearStreamedSections()
+        _ = session?.close()
         session = nil
         model = nil
         diagnostics = []
@@ -222,6 +239,7 @@ public final class ShowcaseHost: ObservableObject {
 
         streamingTask = Task { @MainActor in
             var mountedReady = false
+            var mountedSectionCount = 0
             for (index, line) in lines.enumerated() {
                 if Task.isCancelled { return }
                 let chunk = index == lines.count - 1 && !entry.content.hasSuffix("\n")
@@ -235,16 +253,47 @@ public final class ShowcaseHost: ObservableObject {
                 case .progress(let progress):
                     streaming.streamedBytes = progress.totalBytes
                     streaming.declaredNames = progress.declaredNames
-                    streaming.status = "Parsed \(progress.declaredNames.joined(separator: ", "))"
+                    let sections = progress.declaredNames.filter { $0.hasSuffix("Section") }
+                    if !mountedReady, sections.count > mountedSectionCount {
+                        let newlyCompleted = Array(sections.dropFirst(mountedSectionCount))
+                        var appendedAny = false
+                        for sectionName in newlyCompleted {
+                            if let item = mountStreamedSection(
+                                source: compiler.source,
+                                prefixBytes: progress.completePrefixBytes,
+                                sectionName: sectionName,
+                                libraries: libraries,
+                                entryName: entry.name
+                            ) {
+                                withAnimation(.spring(duration: 0.42, bounce: 0.16)) {
+                                    streamedSections.append(item)
+                                }
+                                appendedAny = true
+                            }
+                        }
+                        if appendedAny {
+                            mountedSectionCount = sections.count
+                            if streaming.readyAtBytes == nil {
+                                streaming.readyAtBytes = progress.completePrefixBytes
+                            }
+                            streaming.status = "Rendered \(sections.count) \(sections.count == 1 ? "section" : "sections"): \(sections.joined(separator: " → "))"
+                            appendEvent(.stream, "Animated section (\(sections.count)): \(newlyCompleted.joined(separator: ", ")) at \(progress.completePrefixBytes)/\(totalBytes) bytes")
+                        }
+                    } else {
+                        streaming.status = "Parsed \(progress.declaredNames.joined(separator: ", "))"
+                    }
                 case .ready(let compiled, let progress):
                     streaming.streamedBytes = progress.totalBytes
                     streaming.declaredNames = progress.declaredNames
                     if !mountedReady {
                         mountedReady = true
-                        streaming.readyAtBytes = progress.completePrefixBytes
+                        streaming.readyAtBytes = streaming.readyAtBytes ?? progress.completePrefixBytes
                         streaming.status = "ContentView ready at \(progress.completePrefixBytes)/\(totalBytes) bytes!"
-                        appendEvent(.stream, "Rendered first live frame at \(progress.completePrefixBytes)/\(totalBytes) bytes")
-                        mount(compiled: compiled)
+                        appendEvent(.stream, "Mounted final ContentView at \(progress.completePrefixBytes)/\(totalBytes) bytes")
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            clearStreamedSections()
+                            mount(compiled: compiled)
+                        }
                     }
                 case .failed(let diags):
                     diagnostics = diags
@@ -252,7 +301,7 @@ public final class ShowcaseHost: ObservableObject {
                     streaming.status = "Streaming rejected (\(diags.count) diagnostics)"
                     return
                 }
-                try? await Task.sleep(for: .milliseconds(16))
+                try? await Task.sleep(for: .milliseconds(22))
             }
 
             if Task.isCancelled { return }
@@ -270,6 +319,50 @@ public final class ShowcaseHost: ObservableObject {
                 streaming.status = "Finished with \(diags.count) diagnostics"
             }
         }
+    }
+
+    private func clearStreamedSections() {
+        for sectionSession in streamedSessions {
+            _ = sectionSession.close()
+        }
+        streamedSessions = []
+        streamedSections = []
+    }
+
+    private func mountStreamedSection(
+        source: String,
+        prefixBytes: Int,
+        sectionName: String,
+        libraries: [SourceFile],
+        entryName: String
+    ) -> StreamedSectionItem? {
+        let utf8 = source.utf8
+        guard prefixBytes > 0, prefixBytes <= utf8.count else { return nil }
+        let prefix = String(decoding: utf8.prefix(prefixBytes), as: UTF8.self)
+        let wrapper = """
+        \(prefix)
+
+        struct ContentView: View {
+            var body: some View {
+                \(sectionName)()
+            }
+        }
+        """
+        let files = libraries + [SourceFile(name: entryName, content: wrapper, isLibrary: false)]
+        guard case .compiled(let program) = compileProgram(files: files) else { return nil }
+        let sectionSession = ProgramSession(
+            program,
+            network: buildNetworkAccess(),
+            capabilities: buildCapabilities(),
+            lazyRows: .onDemand,
+            chrome: .contained
+        )
+        guard let sectionModel = sectionSession.makeProgramModel() else {
+            _ = sectionSession.close()
+            return nil
+        }
+        streamedSessions.append(sectionSession)
+        return StreamedSectionItem(id: sectionName, model: sectionModel)
     }
 
     private func compileAndRun(files: [SourceFile]) {
@@ -380,6 +473,9 @@ public final class ShowcaseHost: ObservableObject {
             appendEvent(.prompt, text)
         case .emit(let name, let payload):
             appendEvent(.emit, "\(name) → \(payload)")
+            if name == "replay-stream" {
+                replayStreaming()
+            }
         case .copy(let text):
             #if canImport(AppKit)
             NSPasteboard.general.clearContents()

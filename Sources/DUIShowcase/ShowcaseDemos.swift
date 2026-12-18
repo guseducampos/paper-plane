@@ -1560,4 +1560,203 @@ enum ShowcaseDemos {
             allowedNetworkHosts: []
         )
     }
+
+    static func streamingCompilerLive(compact: Bool = false) -> ShowcaseDemo {
+        let horizontalPadding = compact ? 14 : 18
+        let chartHeight = compact ? 145 : 165
+        let source = """
+        import SwiftUI
+        import Charts
+        import Capabilities
+
+        // Section 1: appears on screen the moment HeaderSection closes
+        struct HeaderSection: View {
+            var body: some View {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Q4 Revenue & Growth Brief")
+                            .font(.title3)
+                            .bold()
+                        Text("Streamed section-by-section via StreamingCompiler")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text("+28.4% YoY")
+                        .font(.caption)
+                        .bold()
+                        .monospacedDigit()
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(Color.green.opacity(0.16), in: Capsule())
+                        .foregroundStyle(.green)
+                }
+            }
+        }
+
+        // Section 2: KPI row pops in while the chart is still streaming
+        struct MetricsSection: View {
+            var body: some View {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("ARR")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text("$4.82M")
+                            .font(.headline)
+                            .monospacedDigit()
+                        Text("+$610k Q4")
+                            .font(.caption2)
+                            .foregroundStyle(.green)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Color.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Net Retention")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text("118%")
+                            .font(.headline)
+                            .monospacedDigit()
+                        Text("+4 pts")
+                            .font(.caption2)
+                            .foregroundStyle(.blue)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Color.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Gross Margin")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text("82.5%")
+                            .font(.headline)
+                            .monospacedDigit()
+                        Text("Target 80%")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Color.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+        }
+
+        struct QuarterRevenue: Identifiable {
+            let id: String
+            let quarter: String
+            let revenue: Double
+            let projected: Bool
+        }
+
+        // Section 3: live Swift Chart pops in once ForecastChartSection closes
+        struct ForecastChartSection: View {
+            @State private var growthBoost: Double = 12
+
+            var quarters: [QuarterRevenue] {
+                let scale = 1.0 + (growthBoost / 100.0)
+                return [
+                    QuarterRevenue(id: "q1", quarter: "Q1", revenue: 0.92, projected: false),
+                    QuarterRevenue(id: "q2", quarter: "Q2", revenue: 1.14, projected: false),
+                    QuarterRevenue(id: "q3", quarter: "Q3", revenue: 1.31, projected: false),
+                    QuarterRevenue(id: "q4", quarter: "Q4", revenue: 1.45, projected: false),
+                    QuarterRevenue(id: "q1n", quarter: "Q1 Est", revenue: 1.45 * scale, projected: true),
+                    QuarterRevenue(id: "q2n", quarter: "Q2 Est", revenue: 1.45 * scale * scale, projected: true)
+                ]
+            }
+
+            var body: some View {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Quarterly Revenue ($M)")
+                            .font(.caption)
+                            .bold()
+                        Spacer()
+                        Text("Forecast +\\(Int(growthBoost))%/qtr")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    Chart(quarters) { item in
+                        BarMark(
+                            x: .value("Quarter", item.quarter),
+                            y: .value("Revenue ($M)", item.revenue)
+                        )
+                        .foregroundStyle(item.projected ? Color.purple.opacity(0.75) : Color.blue)
+                        .cornerRadius(6)
+                    }
+                    .frame(height: \(chartHeight))
+                    Slider(value: $growthBoost, in: 0...30, step: 2)
+                }
+                .padding(12)
+                .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+            }
+        }
+
+        // Section 4: interactive actions arrive last
+        struct ControlsSection: View {
+            @State private var replayCount: Int = 0
+            @State private var copied: Bool = false
+
+            var body: some View {
+                HStack(spacing: 10) {
+                    Button {
+                        replayCount += 1
+                        Task {
+                            try? await Host.emit("replay-stream", payload: "run=\\(replayCount)")
+                        }
+                    } label: {
+                        Label("Replay Live Stream", systemImage: "waveform")
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button {
+                        Task {
+                            try? await Host.copy("let compiler = StreamingCompiler()\\nlet step = compiler.append(chunk)")
+                            copied = true
+                        }
+                    } label: {
+                        Label(copied ? "Copied" : "Copy API", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+        }
+
+        struct ContentView: View {
+            var body: some View {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HeaderSection()
+                        MetricsSection()
+                        ForecastChartSection()
+                        ControlsSection()
+                    }
+                    .padding(\(horizontalPadding))
+                }
+            }
+        }
+        """
+
+        return ShowcaseDemo(
+            id: "streaming-compiler",
+            title: "Streaming Compiler",
+            subtitle: "Progressive UI sections popping in live as code streams",
+            symbol: "waveform.path.ecg",
+            section: .macOSFit,
+            badges: ["StreamingCompiler", "Progressive UI", "Charts", "Host.emit"],
+            macOSFitNote: "Streams Swift source through StreamingCompiler and mounts each completed *Section view onto the screen one by one before ContentView even finishes.",
+            preferredStyle: .chatCard,
+            chatPrompt: "Show me a Q4 revenue brief with KPIs and an interactive forecast chart.",
+            files: [SourceFile(name: "StreamingCompilerDemo.swift", content: source)],
+            defaultHostData: [:],
+            defaultLocationFixture: nil,
+            allowedNetworkHosts: [],
+            autoStreamOnSelect: true
+        )
+    }
 }

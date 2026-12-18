@@ -42,6 +42,39 @@ public struct ShowcaseDemo: Identifiable, Hashable, Sendable {
     public let defaultHostData: [String: String]
     public let defaultLocationFixture: String?
     public let allowedNetworkHosts: [String]
+    public let autoStreamOnSelect: Bool
+
+    public init(
+        id: String,
+        title: String,
+        subtitle: String,
+        symbol: String,
+        section: DemoSection,
+        badges: [String],
+        macOSFitNote: String,
+        preferredStyle: PresentationStyle,
+        chatPrompt: String,
+        files: [SourceFile],
+        defaultHostData: [String: String],
+        defaultLocationFixture: String?,
+        allowedNetworkHosts: [String],
+        autoStreamOnSelect: Bool = false
+    ) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.symbol = symbol
+        self.section = section
+        self.badges = badges
+        self.macOSFitNote = macOSFitNote
+        self.preferredStyle = preferredStyle
+        self.chatPrompt = chatPrompt
+        self.files = files
+        self.defaultHostData = defaultHostData
+        self.defaultLocationFixture = defaultLocationFixture
+        self.allowedNetworkHosts = allowedNetworkHosts
+        self.autoStreamOnSelect = autoStreamOnSelect
+    }
 
     public static func == (lhs: ShowcaseDemo, rhs: ShowcaseDemo) -> Bool {
         lhs.id == rhs.id
@@ -67,6 +100,7 @@ public enum DemoCatalog {
 
     public static func macOSFitDemos(compact: Bool = false) -> [ShowcaseDemo] {
         [
+            ShowcaseDemos.streamingCompilerLive(compact: compact),
             ShowcaseDemos.aiChatTravelCard(compact: compact),
             ShowcaseDemos.macTelemetryInspector(compact: compact),
             ShowcaseDemos.interactiveCanvasLab(compact: compact),

@@ -1,87 +1,344 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<div align="center">
+
+<img src="assets/icon.svg" width="76" height="76" alt="Dynamic-UI icon">
 
 # Dynamic-UI
 
-Dynamic-UI interprets a subset of Swift and SwiftUI inside a host app. It turns source into bytecode and renders native SwiftUI views without invoking the Swift compiler for each program. The host controls access to the network, location and host data.
+**Run agent-generated Swift & SwiftUI inside your macOS or iOS app — natively, sandboxed, and with zero compile step.**
 
-Dynamic-UI is pre-release. There are no tagged versions, and the API can change between commits.
+Swift 6.4 · macOS 26+ & iOS 26+ · Apache-2.0 · Pre-release
 
-## Use the interpreter
+[Showcase](#showcase) · [How It Works](#how-it-works) · [Using the Interpreter](#using-the-interpreter) · [Design-System Packages](#design-system-packages) · [CLI (`dui`)](#cli-dui) · [Docs](#documentation)
 
-Choose a SwiftPM library for your host. Both support macOS and iOS. The [showcase app](Sources/DUIShowcase/README.md) is an optional example.
+</div>
 
-| Product | Use it for | Entry point |
+---
+
+Dynamic-UI is an in-process Swift and SwiftUI interpreter written in Swift. It parses, statically resolves, and compiles Swift source into compact bytecode in a few milliseconds, executes it on a suspendable VM, and renders **real native SwiftUI views**.
+
+Every program Dynamic-UI accepts also compiles with `swiftc` and behaves the same. Unsupported syntax or APIs fail statically with structured, agent-readable diagnostics instead of silently misbehaving.
+
+## Showcase
+
+All of the apps below are **plain SwiftUI source files interpreted live inside `DUIShowcase` on macOS** — with GPU Metal shaders, `Canvas`, Swift Charts, multi-file protocols, inline AI chat cards, and host-controlled sandbox capabilities:
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/showcase/metal-3d-worlds.png" alt="3D Metal Worlds running in DUIShowcase on macOS"><br>
+      <sub><b>3D Metal Worlds</b> — live GPU raymarched black hole via <code>MetalShaderView</code></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/showcase/seven-speed-bike.png" alt="7-Speed Bike inline chat card in DUIShowcase on macOS"><br>
+      <sub><b>7-Speed Bike (Exploded View)</b> — interactive <code>Canvas</code> &amp; gear sim inline in a chat thread</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/showcase/ai-chat-card.png" alt="AI Chat Inline Card in DUIShowcase on macOS"><br>
+      <sub><b>AI Chat Inline Card</b> — <code>HostData</code>, <code>Host</code> actions, Swift Charts &amp; <code>.inlineCard</code></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/showcase/quant-workbench.png" alt="Quant Options Workbench in DUIShowcase on macOS"><br>
+      <sub><b>Quant Options Workbench</b> — 3-file Black-Scholes, Monte Carlo Charts &amp; Canvas scrubber</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><b>iOS screenshots (iPhone Simulator)</b></summary>
+<br>
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="Examples/screenshots/ios/weather.png" alt="Weather on iOS" width="240"><br>
+      <sub><b>Weather (iOS)</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="Examples/screenshots/ios/food-truck.png" alt="Food Truck on iOS" width="240"><br>
+      <sub><b>Food Truck (iOS)</b></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="Examples/screenshots/ios/expenses.png" alt="Expenses on iOS" width="240"><br>
+      <sub><b>Expenses (iOS)</b></sub>
+    </td>
+  </tr>
+</table>
+</details>
+
+### Launch the Showcase App (`DUIShowcase`)
+
+Want to click through **27 live interpreted apps** — including **3D Metal Worlds** (raymarched black hole, 3D Mandelbulb, alpine ocean), **Metal Shader Studio**, **N-Body Orbit Sandbox**, **Graph & Pathfinding Studio**, **Quant Options Workbench**, **Intelligent UI (GPT-6)** demos, a live **Streaming Compiler** demo, inline AI chat cards, a **10,000-row lazy list**, and a live source editor with streaming replay?
+
+```sh
+# macOS
+swift run DUIShowcase
+
+# iOS Simulator
+Scripts/run-showcase-ios.sh
+```
+
+*(If you've built the local SwiftSyntax frameworks, prefix with `DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS=1`.)* See [Sources/DUIShowcase/README.md](Sources/DUIShowcase/README.md) for the full catalog.
+
+## What Dynamic-UI Supports
+
+- **Real Swift & SwiftUI**: `@State`, `@Binding`, `@Observable`, `@Environment`, `@ViewBuilder`, generics, protocols, `ViewModifier`, `async`/`await`, `.task`, timers, Swift Charts, `Canvas`, `DragGesture`, `SpatialTapGesture`, `MetalShaderView`, and on-demand lazy 10,000-row lists.
+- **Fast, zero-compile execution**: compiles 500 lines to bytecode in **~3 ms** and builds a 2,048-button view tree in **~2.4 ms** on Apple Silicon ([Benchmarks](Benchmarks/README.md)). Includes `StreamingCompiler` for progressive, declaration-by-declaration rendering as an LLM streams code.
+- **Sandboxed by default**: programs start with **zero** network, location, or host access. Hosts explicitly grant allowlisted `NetworkPolicy` domains, `LocationProvider`, `HostDataProvider`, and `HostProvider` actions. Execution runs under step, memory, task, timer, and presentation budgets, with contained navigation/sheets that cannot hijack your host window.
+- **Design-system packages (`.duipackage`)**: import your existing SwiftPM design system without compiling it — preserving `public`/`internal` visibility and reading `.xcstrings`, `.lproj`, color sets (sRGB & Display P3, light/dark), and 1x/2x/3x image sets via `bundle: .module`.
+- **Verified against `swiftc`**: a conformance suite compares interpreted programs pixel-for-pixel and interactively against real `swiftc` builds on macOS and iOS.
+
+## How It Works
+
+```mermaid
+flowchart LR
+    source["Swift / SwiftUI Source"] --> parse["EngineParse<br/>SwiftSyntax"]
+    parse --> resolve["EngineResolve<br/>Static types, overloads & SDK rules"]
+    resolve --> compile["EngineCompile<br/>Compact bytecode"]
+    compile --> vm["EngineVM<br/>Heap frames & coroutines"]
+    vm --> bridge["EngineSwiftUI<br/>Generated SDK bridge → Real SwiftUI"]
+```
+
+Each stage is a separate SwiftPM target with one-way dependencies. The VM and SwiftUI bridge do not depend on SwiftSyntax, and the syntax tree is discarded right after bytecode emission. See [Docs/Architecture.md](Docs/Architecture.md) for the full design.
+
+## Using the Interpreter
+
+Dynamic-UI ships two SwiftPM library products (both support **macOS 26+** and **iOS 26+**):
+
+| Product | Use it for | Main entry points |
 |---|---|---|
-| [Engine](Sources/Engine/README.md) | Run Swift, validate source or inspect diagnostics without a window | `runProgram(source:)` |
-| [DynamicUI](Sources/DynamicUI/README.md) | Embed interactive SwiftUI with state, actions and tasks | `compileProgram(source:)` → `ProgramSession` → `makeProgramModel()` → `ProgramView` |
+| [**`Engine`**](Sources/Engine/README.md) | Headless Swift execution, validation, diagnostics, streaming compilation | `runProgram`, `compileProgram`, `StreamingCompiler` |
+| [**`DynamicUI`**](Sources/DynamicUI/README.md) | Embedding live, interactive SwiftUI views in your app *(re-exports `Engine`)* | `compileProgram` → `ProgramSession` → `makeProgramModel()` → `ProgramView` |
 
-Add the package to your `Package.swift` with `.package(url: "https://github.com/guseducampos/dynamic-ui.git", branch: "main")`. Add `.product(name: "Engine", package: "dynamic-ui")` or `.product(name: "DynamicUI", package: "dynamic-ui")` to your target, and import the product you chose. For a checkout on disk, use `.package(name: "DynamicUI", path: "../dynamic-ui")` and `package: "DynamicUI"`. You need Xcode 27 with Swift 6.4. The package builds SwiftSyntax, its only dependency, from source, so the first build takes a few minutes.
+### 1. Add the SwiftPM Dependency
 
-Try the [independent package](Integration/Standalone/Package.swift) from the repository root. It depends on this package the way your host would, and needs no setup.
+Requires **Xcode 27 (Swift 6.4)**. SwiftSyntax is the only dependency.
+
+```swift
+// Package.swift
+dependencies: [
+    .package(url: "https://github.com/guseducampos/dynamic-ui.git", branch: "main"),
+],
+targets: [
+    .target(
+        name: "MyApp",
+        dependencies: [
+            .product(name: "DynamicUI", package: "dynamic-ui"), // or "Engine" for headless use
+        ]
+    ),
+]
+```
+
+*(For a local checkout on disk, use `.package(name: "DynamicUI", path: "../dynamic-ui")` and `package: "DynamicUI"`.)*
+
+### 2. Run Headless Swift (`Engine`)
+
+Use `Engine` when you want to validate source, inspect structured diagnostics, or execute Swift without any UI framework:
+
+```swift
+import Engine
+
+let result = runProgram(source: """
+let values = [2, 4, 6, 8]
+print(values.reduce(0, +))
+""")
+
+switch result.outcome {
+case .completed:
+    print(result.output) // "20\n"
+case .trapped(let trap):
+    print("Runtime trap at \(trap.line):\(trap.column): \(trap.reason)")
+case .rejected(let diagnostics):
+    for d in diagnostics {
+        print("\(d.line):\(d.column) [\(d.code.rawValue)] \(d.item)")
+    }
+}
+```
+
+### 3. Embed Live SwiftUI (`DynamicUI`)
+
+A program rendered by `DynamicUI` defines `struct ContentView: View` (init with no arguments). Compile once, create a `ProgramSession` for the lifetime of the screen, call `makeProgramModel()` once, and render `ProgramView(model:)`:
+
+```swift
+import DynamicUI
+import SwiftUI
+
+struct InterpretedCardHost: View {
+    @State private var session: ProgramSession?
+    @State private var model: ProgramModel?
+    @State private var errorText: String?
+
+    let source: String
+
+    var body: some View {
+        Group {
+            if let model {
+                ProgramView(model: model, cardSizing: .inlineCard)
+            } else if let errorText {
+                Text(errorText).foregroundStyle(.red)
+            }
+        }
+        .onAppear { mount() }
+        .onDisappear { _ = session?.close() }
+    }
+
+    @MainActor
+    private func mount() {
+        switch compileProgram(source: source) {
+        case .rejected(let diagnostics):
+            errorText = diagnostics.map { "\($0.line):\($0.column): \($0.item)" }.joined(separator: "\n")
+        case .compiled(let program):
+            let session = ProgramSession(program, lazyRows: .onDemand, chrome: .contained)
+            guard let model = session.makeProgramModel() else {
+                _ = session.close()
+                errorText = session.failure?.message ?? "Missing ContentView"
+                return
+            }
+            self.session = session
+            self.model = model
+        }
+    }
+}
+```
+
+> **Lifecycle rule:** create `ProgramSession` once per screen, retain the session/model across SwiftUI updates, and call `session.close()` (or `await session.closeAfterTheBatch()`) when discarding or replacing the program.
+
+### 4. Grant Network & Host Capabilities
+
+By default, programs have no network, location, or host bridge access. Pass `network:` and `capabilities:` to `ProgramSession` only when you want to grant them:
+
+```swift
+let network = NetworkAccess(
+    policy: NetworkPolicy(allowedHosts: ["api.open-meteo.com"])
+)
+let capabilities = CapabilityAccess(
+    hostData: .granted(FixedHostDataProvider(strings: ["userName": "Ada"])),
+    host: .granted(myHostProvider)
+)
+
+let session = ProgramSession(
+    program,
+    network: network,
+    capabilities: capabilities,
+    lazyRows: .onDemand,
+    chrome: .contained
+)
+```
+
+### 5. Stream LLM-Generated Code (`StreamingCompiler`)
+
+When an agent streams SwiftUI token-by-token, feed chunks to `StreamingCompiler`. It skips mid-declaration re-parses and emits `.ready(CompiledProgram, StreamingProgress)` as soon as a complete `ContentView` arrives:
+
+```swift
+let compiler = StreamingCompiler()
+
+for await chunk in tokenStream {
+    if case .ready(let program, _) = compiler.append(chunk) {
+        mount(program)
+    }
+}
+
+if case .compiled(let finalProgram) = compiler.finish() {
+    mount(finalProgram)
+}
+```
+
+### 6. Try the Standalone Integration Examples
+
+[Integration/Standalone](Integration/Standalone/Package.swift) consumes this repo the exact way an external host app does, with zero setup:
 
 ```sh
 swift run --package-path Integration/Standalone Headless
 swift run --package-path Integration/Standalone ViewHost
 ```
 
-[Headless](Integration/Standalone/Sources/Headless/main.swift) prints `42` and checks a rejected program. [ViewHost](Integration/Standalone/Sources/ViewHost/main.swift) renders a SwiftUI counter offscreen, invokes its button action twice through the model, checks that the pixels change each time, closes the session, checks that it left no program memory and prints `Counter reached 2`. Neither opens a window. For a graphical demonstration, run `swift run DUIShowcase`.
+- [`Headless`](Integration/Standalone/Sources/Headless/main.swift) runs Swift without linking any UI framework and verifies a rejected diagnostic.
+- [`ViewHost`](Integration/Standalone/Sources/ViewHost/main.swift) renders an interactive SwiftUI counter offscreen, triggers its button twice, verifies pixel changes, and confirms zero leaked program memory on `close()`.
 
-## Render a screen with the CLI
+## Design-System Packages
 
-Use Xcode 27 with Swift 6.4 and the macOS and iOS SDKs. The deployment targets are macOS 26 and iOS 26. From the repository root, check the selected toolchain.
+Let generated programs `import MyDesignSystem` and use your team's real SwiftUI components, colors, images, and localized strings — without compiling the package at runtime.
+
+1. **Bundle your SwiftPM package** into a `.duipackage` folder:
+   ```sh
+   swift run dui add --spm path/to/MyDesignSystem --output .
+   ```
+   `dui add` reads `Package.swift` via `swift package dump-package`, copies each library target's Swift sources and processed resources (`.xcassets`, `.xcstrings`, `.lproj`), and compile-checks the result before writing `MyDesignSystem.duipackage`.
+
+2. **Load it in your host app** (macOS & iOS):
+   ```swift
+   let designSystem = try DesignSystemPackage(contentsOf: packageURL)
+   let result = compileProgram(source: generatedSource, packages: [designSystem])
+   ```
+
+3. **Or run it from the CLI**:
+   ```sh
+   swift run dui run program.swift --package MyDesignSystem.duipackage
+   swift run dui render program.swift out.png --package MyDesignSystem.duipackage --live
+   ```
+
+## CLI (`dui`)
+
+The `dui` tool lets you validate, run, render, benchmark, and package programs from the terminal:
 
 ```sh
-swift --version
-```
-
-If Swift reports an older compiler, set `DEVELOPER_DIR` to your Xcode 27 installation’s `Contents/Developer` directory. If you build the project often, [Toolchain](AGENTS.md#toolchain) describes prebuilt SwiftSyntax frameworks that cut a clean build from minutes to seconds, and the SDK update steps.
-
-Try the [timeline example](Examples/timeline.swift) on macOS. It uses local data and needs no capability grants.
-
-```sh
+# Validate a program (macOS or iOS target)
 swift run dui check Examples/timeline.swift
+swift run dui check Examples/ios/timeline.swift --platform ios
+
+# Run a program and print its stdout
+swift run dui run program.swift
+
+# Render a SwiftUI view to PNG
 swift run dui render Examples/timeline.swift .build/timeline.png --live
-```
 
-The check exits successfully without diagnostics. Open `.build/timeline.png` to see the [Home timeline](Examples/screenshots/timeline.png) with four posts and a Compose button. To try your own view, replace the input path with a Swift file defining `struct ContentView: View` that can be created with no arguments.
-
-## Check a change
-
-Run `swift test` for the macOS suite, including [comparisons with compiled Swift](Tests/ConformanceTests/README.md). The suite needs the prebuilt SwiftSyntax frameworks, because its caps on compile time are measured with them: run `Scripts/build-swiftsyntax-frameworks.sh` once, about 9 minutes, then `export DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS=1` in the shell you build and test in. The [iOS simulator checks](AGENTS.md#toolchain) run separately. After changing a library product, its public API or the [standalone examples](#use-the-interpreter), also run the consumer check.
-
-```sh
-Scripts/check-standalone.sh
-```
-
-It builds the examples in an empty build folder, `.build/standalone-check`, so nothing from an earlier build can hide a break, runs both and checks what they print. It also checks that `Headless` links no UI framework and that the build compiled no demo, CLI or test harness module. The examples are a separate package so that they can only use public APIs. The script always builds SwiftSyntax from source, as a package that depends on this one does. Expect `standalone check passed`.
-
-To see how the interpreter reports unsupported Swift, run this negative check.
-
-```sh
+# See structured diagnostics on unsupported Swift
 swift run dui check Conformance/Rejected/actor-declaration.swift
+
+# Run release benchmarks
+swift build -c release
+.build/release/dui bench Benchmarks/compile-500-lines.swift
 ```
 
-Expect exit status 1 and `unsupportedSyntax: actor declaration` at line 1, column 1.
+See [Sources/dui/README.md](Sources/dui/README.md) for all flags (`--include`, `--module`, `--package`, `--location`, `--allow-host`, `--size`).
 
-## Explore the project
+## Development & Testing
 
-- Try [more examples](Examples/README.md) or interact with programs in the [showcase app](Sources/DUIShowcase/README.md).
-- Use the [CLI reference](Sources/dui/README.md) to include library files, check an iOS program or supply a location fixture.
-- Follow a program through the [interpreter stages](Docs/Architecture.md) or start with the [Engine API](Sources/Engine/README.md) to embed it in a host.
-- Measure performance with the [release benchmarks](Benchmarks/README.md).
+Check that Xcode 27 / Swift 6.4 is active (`swift --version`; if not, point `DEVELOPER_DIR` at Xcode 27's `Contents/Developer`).
 
-## Known differences and limits
+- **Fast builds & `swift test`:** SwiftSyntax built from source in debug mode is unoptimized and will trip compile-time caps in `swift test`. Build the prebuilt xcframeworks once (~9 min), then set the env var:
+  ```sh
+  Scripts/build-swiftsyntax-frameworks.sh
+  export DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS=1
+  swift test
+  ```
+- **Standalone consumer check** (verifies public API & zero-setup source build):
+  ```sh
+  Scripts/check-standalone.sh
+  ```
+- **iOS simulator checks:**
+  ```sh
+  Scripts/run-ios.sh [--package MyDesignSystem.duipackage] path/to/program.swift
+  Scripts/test-ios.sh accepted   # also: sample, extreme, bench, resources, compare
+  ```
 
-Every program the interpreter accepts also compiles with `swiftc`, and the interpreter rejects, with a diagnostic, what it cannot run the same way. [Rejected programs](Conformance/Rejected) holds programs it refuses, each with the diagnostic it must report. The exceptions are written down:
+## Documentation
 
-- [State and rendering](AGENTS.md#state-and-rendering) lists the accepted differences in state and timing, for generic views, lazy rows and chains of updates, and [Capabilities and safety](AGENTS.md#capabilities-and-safety) the accepted difference in callback order on iOS's native navigation stack.
-- [Known divergences](Conformance/KnownDivergences) holds programs for some of them. The others are pinned by the tests and comparisons those sections name.
-- [Pending](Docs/Pending.md) lists what is still open, including invalid Swift the interpreter accepts and valid Swift it refuses.
-- [Capabilities and safety](AGENTS.md#capabilities-and-safety) lists the limits on what a program can reach and how long it can run.
+| Guide | What's inside |
+|---|---|
+| [Docs/Architecture.md](Docs/Architecture.md) | 5-stage pipeline, bytecode VM, state identity, capabilities & safety |
+| [Sources/Engine/README.md](Sources/Engine/README.md) | Full `Engine` API, networking, capabilities, streaming & `.duipackage` |
+| [Sources/DynamicUI/README.md](Sources/DynamicUI/README.md) | Embedding `ProgramView`, session lifecycle & `ProgramChrome` |
+| [Sources/DUIShowcase/README.md](Sources/DUIShowcase/README.md) | 27-demo showcase app for macOS and iOS |
+| [Sources/dui/README.md](Sources/dui/README.md) | Complete CLI reference & `dui add --spm` rules |
+| [Examples/README.md](Examples/README.md) | Full example apps and screenshots |
+| [Benchmarks/README.md](Benchmarks/README.md) | Release benchmarks and Apple Silicon baselines |
+| [Docs/Pending.md](Docs/Pending.md) | Known gaps, rejected features, and open items |
+| [SECURITY.md](SECURITY.md) | Security model, sandbox limits & vulnerability reporting |
 
-## Report a problem
+## Known Limits & Pre-Release Status
 
-Open an issue with the program, the platform and what you expected. Pull requests are not reviewed yet. Report a vulnerability privately, as [Security](SECURITY.md) describes.
+Dynamic-UI is pre-release (no tagged versions yet; APIs can change between commits). Every program the engine accepts compiles with `swiftc`, with a small set of explicitly documented state/timing differences in [AGENTS.md](AGENTS.md#state-and-rendering), [Conformance/KnownDivergences](Conformance/KnownDivergences), and [Docs/Pending.md](Docs/Pending.md).
 
 ## License
 
