@@ -8,7 +8,7 @@
 
 Swift 6.4 · macOS 26+ & iOS 26+ · Apache-2.0 · Pre-release
 
-[Showcase](#showcase) · [How It Works](#how-it-works) · [Using the Interpreter](#using-the-interpreter) · [Design-System Packages](#design-system-packages) · [CLI (`dui`)](#cli-dui) · [Docs](#documentation)
+[Showcase](#showcase) · [Benchmarks](#benchmarks) · [How It Works](#how-it-works) · [Using the Interpreter](#using-the-interpreter) · [Design-System Packages](#design-system-packages) · [CLI (`dui`)](#cli-dui) · [Docs](#documentation)
 
 </div>
 
@@ -83,10 +83,20 @@ Scripts/run-showcase-ios.sh
 ## What Dynamic-UI Supports
 
 - **Real Swift & SwiftUI**: `@State`, `@Binding`, `@Observable`, `@Environment`, `@ViewBuilder`, generics, protocols, `ViewModifier`, `async`/`await`, `.task`, timers, Swift Charts, `Canvas`, `DragGesture`, `SpatialTapGesture`, `MetalShaderView`, and on-demand lazy 10,000-row lists.
-- **Fast, zero-compile execution**: compiles 500 lines to bytecode in **~3 ms** and builds a 2,048-button view tree in **~2.4 ms** on Apple Silicon ([Benchmarks](Benchmarks/Benchmarks.md)). Includes `StreamingCompiler` for progressive, declaration-by-declaration rendering as an LLM streams code.
+- **Fast, zero-compile execution**: compiles 500 lines to bytecode in **~3.2 ms** and builds a 2,048-button view tree in **~1.5 ms** on Apple Silicon ([Benchmarks](Benchmarks/Benchmarks.md)). Includes `StreamingCompiler` for progressive, declaration-by-declaration rendering as an LLM streams code.
 - **Sandboxed by default**: programs start with **zero** network, location, or host access. Hosts explicitly grant allowlisted `NetworkPolicy` domains, `LocationProvider`, `HostDataProvider`, and `HostProvider` actions. Execution runs under step, memory, task, timer, and presentation budgets, with contained navigation/sheets that cannot hijack your host window.
 - **Design-system packages (`.duipackage`)**: import your existing SwiftPM design system without compiling it — preserving `public`/`internal` visibility and reading `.xcstrings`, `.lproj`, color sets (sRGB & Display P3, light/dark), and 1x/2x/3x image sets via `bundle: .module`.
 - **Verified against `swiftc`**: a conformance suite compares interpreted programs pixel-for-pixel and interactively against real `swiftc` builds on macOS and iOS.
+
+## Benchmarks
+
+Dynamic-UI stays within **~1.1–1.2×** of compiled SwiftUI (`swiftc -O`) on startup and memory footprint while starting **2–4× faster** and using **3–13× less memory** than `WKWebView` (React 18) on Apple Silicon:
+
+<p align="center">
+  <img src="assets/benchmarks-comparison.png" alt="Dynamic-UI vs. Compiled SwiftUI, AppKit & Web benchmark comparison on Apple M1 Pro" width="100%">
+</p>
+
+See [Benchmarks/Benchmarks.md](Benchmarks/Benchmarks.md) for full methodology, vanilla JS & Time Profiler breakdowns, and reproduction scripts (`Scripts/bench-suite.sh`, `Scripts/perf-baseline.sh`).
 
 ## How It Works
 
