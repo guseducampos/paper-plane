@@ -13,7 +13,7 @@ flowchart LR
 
 ## Embed a view
 
-Add the package dependency and product shown in the [standalone manifest](../../Integration/Standalone/Package.swift), adjusting the path to your checkout. Follow the [build instructions](../../README.md#use-the-interpreter) for SwiftSyntax. Import `DynamicUI` and `SwiftUI` in your host.
+Add the package dependency and product shown in the [standalone manifest](../../Integration/Standalone/Package.swift), adjusting the path to your checkout. Follow the [build instructions](../../README.md#using-the-interpreter) for SwiftSyntax. Import `DynamicUI` and `SwiftUI` in your host.
 
 ```swift
 import DynamicUI
