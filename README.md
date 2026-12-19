@@ -340,6 +340,10 @@ Check that Xcode 27 / Swift 6.4 is active (`swift --version`; if not, point `DEV
 
 Dynamic-UI is pre-release (no tagged versions yet; APIs can change between commits). Every program the engine accepts compiles with `swiftc`, with a small set of explicitly documented state/timing differences in [AGENTS.md](AGENTS.md#state-and-rendering), [Conformance/KnownDivergences](Conformance/KnownDivergences), and [Docs/Pending.md](Docs/Pending.md).
 
+## Issues & Contributions
+
+Open an issue with the program source, platform, and expected behavior. Pull requests are not reviewed yet. Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 Dynamic-UI is available under the [Apache License 2.0](LICENSE).
