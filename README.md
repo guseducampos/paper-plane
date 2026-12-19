@@ -82,18 +82,16 @@ Scripts/run-showcase-ios.sh
 
 ## What You Can Build
 
-Paper Plane lets any macOS or iOS app turn plain SwiftUI source into live, sandboxed native interfaces at runtime. Concrete things you can build today:
+Paper Plane lets you run plain SwiftUI source as live native macOS and iOS UI in milliseconds — opening up workflows that normally require an Xcode project, a WebView, or a full app release:
 
-| Use Case | Example | Paper Plane Features Used |
-|---|---|---|
-| **Generative UI in AI Chat** | Flight/hotel comparison cards, bill splitters, trip itineraries, and meal planners rendered right inside a chat thread | `ProgramView(cardSizing: .inlineCard)`, `StreamingCompiler`, `HostData`, `Host.sendPrompt` / `Host.emit` |
-| **Interactive Explainers & Calculators** | Exploded mechanical diagrams, compound-savings & options pricing workbenches, study quizzes, and physics/pathfinding sandboxes | `Canvas`, `DragGesture`, `SpatialTapGesture`, `Timer.publish`, Swift Charts, multi-file protocols |
-| **Server-Driven Native Flows** | Dynamic onboarding screens, feature promos, surveys, and campaign pages styled with your app's own components and tokens | `.paperplane` design-system packages (`bundle: .module`, `.xcstrings`, color/image sets, `public` APIs) |
-| **Live Data Dashboards & Readers** | Analytics dashboards, weather & news clients, GitHub browsers, and 10,000-row searchable feeds | `async`/`await`, `.task`, allowlisted `NetworkPolicy`, `LazyVStack` / `List`, `NavigationSplitView`, Swift Charts |
-| **Sandboxed App Plugins & Inspectors** | User-authored macOS/iOS panels, live telemetry widgets, and custom workflow tools that cannot escape their container | Step/memory/task/timer budgets, `chrome: .contained`, opt-in `HostDataProvider` & `LocationProvider` |
-| **Creative & GPU-Accelerated Tools** | Live 3D raymarchers, procedural shader studios, audio-reactive visuals, and direct-manipulation vector editors | `MetalShaderView` (validated MSL on Apple Silicon), `Canvas`, `Shape` |
+- **Ephemeral mini-apps on demand** — Ask an agent for a one-off native tool for the job right in front of you — a dinner bill splitter, a weekend trip planner, a roast cooking timer, a study quiz, or an apartment comparison table — use it natively, and discard it when you're done.
+- **Interactive AI chat replies** — Go beyond plain Markdown walls of text. Let your AI assistant stream real SwiftUI cards (`StreamingCompiler` + `.inlineCard`) right inside a chat thread — complete with sliders, pickers, Swift Charts, and buttons that send follow-up actions back to the assistant (`Host.sendPrompt`, `Host.emit`).
+- **Instant SwiftUI prototyping** — Iterate on real macOS and iOS layouts in ~3 ms without waiting on Xcode Previews or recompiling your host app. Drop in your existing `.paperplane` design-system package to prototype with your real components, colors, strings, and assets.
+- **Single-file personal utilities & dashboards** — Write or generate small native tools in one `.swift` file: a live API/JSON viewer, a GitHub repo browser, a weather or expense dashboard, a Mac telemetry widget, or a 10,000-row log/data explorer with allowlisted network access.
+- **Hands-on visual explainers & sandboxes** — Turn static explanations into interactive native toys — scrub an exploded 7-speed bike diagram, drag through options payoff curves, test pathfinding algorithms, or experiment with live Apple Silicon Metal shaders.
+- **Over-the-air screens & sandboxed user plugins** — Ship dynamic onboarding flows, seasonal promos, or user-authored workspace panels using your own SwiftUI components, safely isolated under strict step, memory, network, and container budgets.
 
-You can also browse **11 standalone single-file apps** — including Weather, Hacker News, Mastodon Timeline, Expense Tracker, Reminders, Food Truck, Feed Reader, GitHub Repo Browser, and the 7-Speed Bike explorer — in [Examples/Examples.md](Examples/Examples.md).
+Want more examples? Browse **11 standalone single-file apps** — Weather, Hacker News, Mastodon Timeline, Expense Tracker, Reminders, Food Truck, Feed Reader, GitHub Repo Browser, and more — in [Examples/Examples.md](Examples/Examples.md).
 
 ## What Paper Plane Supports
 
