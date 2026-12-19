@@ -169,15 +169,15 @@ private func scriptsThatBuildWithoutChoosingASwiftSyntaxMode(_ scripts: [String:
 @Test func theDocumentScannerReadsLinksPathsAndHeadings() {
     let parsed = MarkdownDocument("""
         # Check a `change`
-        See [the map](Docs/Map.md#use-it "Map"), [`dui`](Sources/dui/README.md) and [the site](https://example.com/a).
-        Run `Scripts/run.sh Examples/one.swift` or read `Sources/Engine/Run.swift:12:4`, never `Sources/<target>/README.md`.
+        See [the map](Docs/Map.md#use-it "Map"), [`dui`](Sources/dui/dui.md) and [the site](https://example.com/a).
+        Run `Scripts/run.sh Examples/one.swift` or read `Sources/Engine/Run.swift:12:4`, never `Sources/<target>/<target>.md`.
         ```sh
         swift run dui check Conformance/Rejected/actor.swift
         [not a link](Docs/Ignored.md)
         ```
         """)
     #expect(parsed.headings == ["check-a-change"])
-    #expect(parsed.linkTargets == ["Docs/Map.md#use-it", "Sources/dui/README.md"])
+    #expect(parsed.linkTargets == ["Docs/Map.md#use-it", "Sources/dui/dui.md"])
     #expect(parsed.namedPaths == ["Scripts/run.sh", "Examples/one.swift", "Sources/Engine/Run.swift", "Conformance/Rejected/actor.swift"])
 }
 
@@ -202,7 +202,7 @@ private func scriptsThatBuildWithoutChoosingASwiftSyntaxMode(_ scripts: [String:
     #expect(files.exists("Sources/Engine"))
     #expect(!files.exists("docs/Architecture.md"))
     #expect(!files.exists("Docs/architecture.md"))
-    #expect(!files.exists("Sources/Engine/Readme.md"))
+    #expect(!files.exists("Sources/Engine/engine.md"))
     #expect(!files.exists("Docs/Gone.md"))
 }
 
@@ -241,7 +241,8 @@ private func scriptsThatBuildWithoutChoosingASwiftSyntaxMode(_ scripts: [String:
             .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
         #expect(!targets.isEmpty)
         for target in targets {
-            #expect(files.exists("\(folder)/\(target.lastPathComponent)/README.md"), "\(folder)/\(target.lastPathComponent) has no README.md")
+            let doc = "\(target.lastPathComponent).md"
+            #expect(files.exists("\(folder)/\(target.lastPathComponent)/\(doc)"), "\(folder)/\(target.lastPathComponent) has no \(doc)")
         }
     }
 }

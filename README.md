@@ -78,12 +78,12 @@ swift run DUIShowcase
 Scripts/run-showcase-ios.sh
 ```
 
-*(If you've built the local SwiftSyntax frameworks, prefix with `DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS=1`.)* See [Sources/DUIShowcase/README.md](Sources/DUIShowcase/README.md) for the full catalog.
+*(If you've built the local SwiftSyntax frameworks, prefix with `DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS=1`.)* See [Sources/DUIShowcase/DUIShowcase.md](Sources/DUIShowcase/DUIShowcase.md) for the full catalog.
 
 ## What Dynamic-UI Supports
 
 - **Real Swift & SwiftUI**: `@State`, `@Binding`, `@Observable`, `@Environment`, `@ViewBuilder`, generics, protocols, `ViewModifier`, `async`/`await`, `.task`, timers, Swift Charts, `Canvas`, `DragGesture`, `SpatialTapGesture`, `MetalShaderView`, and on-demand lazy 10,000-row lists.
-- **Fast, zero-compile execution**: compiles 500 lines to bytecode in **~3 ms** and builds a 2,048-button view tree in **~2.4 ms** on Apple Silicon ([Benchmarks](Benchmarks/README.md)). Includes `StreamingCompiler` for progressive, declaration-by-declaration rendering as an LLM streams code.
+- **Fast, zero-compile execution**: compiles 500 lines to bytecode in **~3 ms** and builds a 2,048-button view tree in **~2.4 ms** on Apple Silicon ([Benchmarks](Benchmarks/Benchmarks.md)). Includes `StreamingCompiler` for progressive, declaration-by-declaration rendering as an LLM streams code.
 - **Sandboxed by default**: programs start with **zero** network, location, or host access. Hosts explicitly grant allowlisted `NetworkPolicy` domains, `LocationProvider`, `HostDataProvider`, and `HostProvider` actions. Execution runs under step, memory, task, timer, and presentation budgets, with contained navigation/sheets that cannot hijack your host window.
 - **Design-system packages (`.duipackage`)**: import your existing SwiftPM design system without compiling it — preserving `public`/`internal` visibility and reading `.xcstrings`, `.lproj`, color sets (sRGB & Display P3, light/dark), and 1x/2x/3x image sets via `bundle: .module`.
 - **Verified against `swiftc`**: a conformance suite compares interpreted programs pixel-for-pixel and interactively against real `swiftc` builds on macOS and iOS.
@@ -107,8 +107,8 @@ Dynamic-UI ships two SwiftPM library products (both support **macOS 26+** and **
 
 | Product | Use it for | Main entry points |
 |---|---|---|
-| [**`Engine`**](Sources/Engine/README.md) | Headless Swift execution, validation, diagnostics, streaming compilation | `runProgram`, `compileProgram`, `StreamingCompiler` |
-| [**`DynamicUI`**](Sources/DynamicUI/README.md) | Embedding live, interactive SwiftUI views in your app *(re-exports `Engine`)* | `compileProgram` → `ProgramSession` → `makeProgramModel()` → `ProgramView` |
+| [**`Engine`**](Sources/Engine/Engine.md) | Headless Swift execution, validation, diagnostics, streaming compilation | `runProgram`, `compileProgram`, `StreamingCompiler` |
+| [**`DynamicUI`**](Sources/DynamicUI/DynamicUI.md) | Embedding live, interactive SwiftUI views in your app *(re-exports `Engine`)* | `compileProgram` → `ProgramSession` → `makeProgramModel()` → `ProgramView` |
 
 ### 1. Add the SwiftPM Dependency
 
@@ -300,7 +300,7 @@ swift build -c release
 .build/release/dui bench Benchmarks/compile-500-lines.swift
 ```
 
-See [Sources/dui/README.md](Sources/dui/README.md) for all flags (`--include`, `--module`, `--package`, `--location`, `--allow-host`, `--size`).
+See [Sources/dui/dui.md](Sources/dui/dui.md) for all flags (`--include`, `--module`, `--package`, `--location`, `--allow-host`, `--size`).
 
 ## Development & Testing
 
@@ -327,12 +327,12 @@ Check that Xcode 27 / Swift 6.4 is active (`swift --version`; if not, point `DEV
 | Guide | What's inside |
 |---|---|
 | [Docs/Architecture.md](Docs/Architecture.md) | 5-stage pipeline, bytecode VM, state identity, capabilities & safety |
-| [Sources/Engine/README.md](Sources/Engine/README.md) | Full `Engine` API, networking, capabilities, streaming & `.duipackage` |
-| [Sources/DynamicUI/README.md](Sources/DynamicUI/README.md) | Embedding `ProgramView`, session lifecycle & `ProgramChrome` |
-| [Sources/DUIShowcase/README.md](Sources/DUIShowcase/README.md) | 27-demo showcase app for macOS and iOS |
-| [Sources/dui/README.md](Sources/dui/README.md) | Complete CLI reference & `dui add --spm` rules |
-| [Examples/README.md](Examples/README.md) | Full example apps and screenshots |
-| [Benchmarks/README.md](Benchmarks/README.md) | Release benchmarks and Apple Silicon baselines |
+| [Sources/Engine/Engine.md](Sources/Engine/Engine.md) | Full `Engine` API, networking, capabilities, streaming & `.duipackage` |
+| [Sources/DynamicUI/DynamicUI.md](Sources/DynamicUI/DynamicUI.md) | Embedding `ProgramView`, session lifecycle & `ProgramChrome` |
+| [Sources/DUIShowcase/DUIShowcase.md](Sources/DUIShowcase/DUIShowcase.md) | 27-demo showcase app for macOS and iOS |
+| [Sources/dui/dui.md](Sources/dui/dui.md) | Complete CLI reference & `dui add --spm` rules |
+| [Examples/Examples.md](Examples/Examples.md) | Full example apps and screenshots |
+| [Benchmarks/Benchmarks.md](Benchmarks/Benchmarks.md) | Release benchmarks and Apple Silicon baselines |
 | [Docs/Pending.md](Docs/Pending.md) | Known gaps, rejected features, and open items |
 | [SECURITY.md](SECURITY.md) | Security model, sandbox limits & vulnerability reporting |
 

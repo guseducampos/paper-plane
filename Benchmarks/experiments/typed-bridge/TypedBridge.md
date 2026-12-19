@@ -23,4 +23,4 @@ Measured on an M1 Pro (change one text / toggle one row / add a row, ms):
 
 Notifying only the changed node through per-node observable sites gained nothing: SwiftUI's cost per update follows the number of views on screen, however few bodies run again.
 
-In the real engine the round's typed shape (the third line) measured within noise of the erased shape on the six fixed UI benchmarks, whose controls carry the harness's frame reporters, and about 16% faster per press on a screen of 1,000 rows of plain text; `Benchmarks/README.md` has the numbers.
+In the real engine the round's typed shape (the third line) measured within noise of the erased shape on the six fixed UI benchmarks, whose controls carry the harness's frame reporters, and about 16% faster per press on a screen of 1,000 rows of plain text; `Benchmarks/Benchmarks.md` has the numbers.

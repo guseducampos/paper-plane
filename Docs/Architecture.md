@@ -4,7 +4,7 @@ Dynamic UI runs agent-written Swift inside a host app with no compile step. Sour
 
 ## Library boundary
 
-[Engine](../Sources/Engine/README.md) runs programs without a UI. [DynamicUI](../Sources/DynamicUI/README.md) exports that API and the SwiftUI bridge, and connects a session to a live model. Neither library needs an executable, test harness or snapshot target. The [standalone Swift package](../Integration/Standalone/Package.swift) exercises both products from outside the root package. The showcase is one example of a host.
+[Engine](../Sources/Engine/Engine.md) runs programs without a UI. [DynamicUI](../Sources/DynamicUI/DynamicUI.md) exports that API and the SwiftUI bridge, and connects a session to a live model. Neither library needs an executable, test harness or snapshot target. The [standalone Swift package](../Integration/Standalone/Package.swift) exercises both products from outside the root package. The showcase is one example of a host.
 
 ## Pipeline
 
@@ -67,29 +67,29 @@ flowchart TD
 
 | Target | What it builds | Doc |
 |---|---|---|
-| `EngineDiagnostics` | Typed diagnostics and offset-to-line mapping | [README](../Sources/EngineDiagnostics/README.md) |
-| `EngineBytecode` | Instruction set and compiled `Program` format | [README](../Sources/EngineBytecode/README.md) |
-| `EngineIR` | Typed tree shared by resolve and compile | [README](../Sources/EngineIR/README.md) |
-| `EngineParse` | `ParsedSource` from single- or multi-file source, safety checks, and top-level boundary scanning for streaming | [README](../Sources/EngineParse/README.md) |
-| `EngineResolve` | `ResolvedProgram`, with every name and type settled | [README](../Sources/EngineResolve/README.md) |
-| `EngineCompile` | `Program` bytecode from the typed tree | [README](../Sources/EngineCompile/README.md) |
-| `EngineVM` | `Machine`, which runs a `Program` | [README](../Sources/EngineVM/README.md) |
-| `Engine` | Public API over all stages (single-file, multi-file, and `StreamingCompiler`), the network policy and transport, the capability grants and providers, and the image loads behind `AsyncImage` | [README](../Sources/Engine/README.md) |
-| `DynamicUI` | Public SwiftUI library and session-to-model setup | [README](../Sources/DynamicUI/README.md) |
-| `EngineSwiftUI` | `InterpretedView`, which turns a `ViewNode` into SwiftUI | [README](../Sources/EngineSwiftUI/README.md) |
-| `Capabilities` | The stub module programs import for host capabilities, real Swift that `swiftc` builds link; the engine never runs it | [README](../Sources/Capabilities/README.md) |
-| `ViewSnapshot` | PNGs of SwiftUI views for tests and `dui render` | [README](../Sources/ViewSnapshot/README.md) |
-| `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests, `dui bench`, `dui time` and `dui perf` | [README](../Sources/EngineHarness/README.md) |
-| `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/README.md) |
-| `bindgen` | The command that regenerates the bindings | [README](../Sources/bindgen/README.md) |
-| `DUIHost` | A minimal SwiftUI app that runs programs in the iOS simulator for `Scripts/run-ios.sh` and `Scripts/test-ios.sh` | [README](../Sources/DUIHost/README.md) |
-| `DUIShowcase` | Example macOS and iOS app with sidebar demos of macOS host fit, capabilities, Canvas, Charts, multi-file libraries, streaming, and `Examples/` | [README](../Sources/DUIShowcase/README.md) |
-| `IOSDriver` | Finds controls through the accessibility tree and presses and types into them, inside `DUIHost` and inside `swiftc` builds of the same program, so `Scripts/test-ios.sh compare` compares the two in the simulator | [README](../Sources/IOSDriver/README.md) |
-| `TestBootstrap` | A C target linked into the test targets whose load-time constructor lifts the typed chain budget before any test draws | [README](../Tests/TestBootstrap/README.md) |
-| `dui` | Command-line tool: `run`, `check`, `bench`, `render`, `time` (with `--include` for multi-file programs, `--module` for modules a program imports and `--package` for design-system packages), and `add --spm`, which writes a `.duipackage` from a SwiftPM package | [README](../Sources/dui/README.md) |
-| `BindingGeneratorTests` | Generator rules, and drift from the SDK | [README](../Tests/BindingGeneratorTests/README.md) |
-| `EngineTests` | Heap, resume, limit and hostile-input tests | [README](../Tests/EngineTests/README.md) |
-| `ConformanceTests` | Differential tests against `swiftc` | [README](../Tests/ConformanceTests/README.md) |
+| `EngineDiagnostics` | Typed diagnostics and offset-to-line mapping | [README](../Sources/EngineDiagnostics/EngineDiagnostics.md) |
+| `EngineBytecode` | Instruction set and compiled `Program` format | [README](../Sources/EngineBytecode/EngineBytecode.md) |
+| `EngineIR` | Typed tree shared by resolve and compile | [README](../Sources/EngineIR/EngineIR.md) |
+| `EngineParse` | `ParsedSource` from single- or multi-file source, safety checks, and top-level boundary scanning for streaming | [README](../Sources/EngineParse/EngineParse.md) |
+| `EngineResolve` | `ResolvedProgram`, with every name and type settled | [README](../Sources/EngineResolve/EngineResolve.md) |
+| `EngineCompile` | `Program` bytecode from the typed tree | [README](../Sources/EngineCompile/EngineCompile.md) |
+| `EngineVM` | `Machine`, which runs a `Program` | [README](../Sources/EngineVM/EngineVM.md) |
+| `Engine` | Public API over all stages (single-file, multi-file, and `StreamingCompiler`), the network policy and transport, the capability grants and providers, and the image loads behind `AsyncImage` | [README](../Sources/Engine/Engine.md) |
+| `DynamicUI` | Public SwiftUI library and session-to-model setup | [README](../Sources/DynamicUI/DynamicUI.md) |
+| `EngineSwiftUI` | `InterpretedView`, which turns a `ViewNode` into SwiftUI | [README](../Sources/EngineSwiftUI/EngineSwiftUI.md) |
+| `Capabilities` | The stub module programs import for host capabilities, real Swift that `swiftc` builds link; the engine never runs it | [README](../Sources/Capabilities/Capabilities.md) |
+| `ViewSnapshot` | PNGs of SwiftUI views for tests and `dui render` | [README](../Sources/ViewSnapshot/ViewSnapshot.md) |
+| `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests, `dui bench`, `dui time` and `dui perf` | [README](../Sources/EngineHarness/EngineHarness.md) |
+| `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/BindingGenerator.md) |
+| `bindgen` | The command that regenerates the bindings | [README](../Sources/bindgen/bindgen.md) |
+| `DUIHost` | A minimal SwiftUI app that runs programs in the iOS simulator for `Scripts/run-ios.sh` and `Scripts/test-ios.sh` | [README](../Sources/DUIHost/DUIHost.md) |
+| `DUIShowcase` | Example macOS and iOS app with sidebar demos of macOS host fit, capabilities, Canvas, Charts, multi-file libraries, streaming, and `Examples/` | [README](../Sources/DUIShowcase/DUIShowcase.md) |
+| `IOSDriver` | Finds controls through the accessibility tree and presses and types into them, inside `DUIHost` and inside `swiftc` builds of the same program, so `Scripts/test-ios.sh compare` compares the two in the simulator | [README](../Sources/IOSDriver/IOSDriver.md) |
+| `TestBootstrap` | A C target linked into the test targets whose load-time constructor lifts the typed chain budget before any test draws | [README](../Tests/TestBootstrap/TestBootstrap.md) |
+| `dui` | Command-line tool: `run`, `check`, `bench`, `render`, `time` (with `--include` for multi-file programs, `--module` for modules a program imports and `--package` for design-system packages), and `add --spm`, which writes a `.duipackage` from a SwiftPM package | [README](../Sources/dui/dui.md) |
+| `BindingGeneratorTests` | Generator rules, and drift from the SDK | [README](../Tests/BindingGeneratorTests/BindingGeneratorTests.md) |
+| `EngineTests` | Heap, resume, limit and hostile-input tests | [README](../Tests/EngineTests/EngineTests.md) |
+| `ConformanceTests` | Differential tests against `swiftc` | [README](../Tests/ConformanceTests/ConformanceTests.md) |
 
 ## Generated bindings
 
@@ -133,7 +133,7 @@ flowchart LR
     compile --> session["ProgramSession, ProgramModel<br/>PackageResourceSet to the bridge"]
 ```
 
-Each library target becomes a module (`SourceFile.module`): the program sees only its `public` declarations through `import`, as across Swift modules, and names stay unique across the program and its packages. `bundle: .module` in package code reaches the package's own strings, color sets and image sets, parsed when the package loads, and nothing of the host's; see `Sources/EngineResolve/README.md` (Modules, Package resources) and `Sources/Engine/README.md`.
+Each library target becomes a module (`SourceFile.module`): the program sees only its `public` declarations through `import`, as across Swift modules, and names stay unique across the program and its packages. `bundle: .module` in package code reaches the package's own strings, color sets and image sets, parsed when the package loads, and nothing of the host's; see `Sources/EngineResolve/EngineResolve.md` (Modules, Package resources) and `Sources/Engine/Engine.md`.
 
 ## SwiftSyntax frameworks
 
@@ -153,7 +153,7 @@ SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds
 
 ## Examples
 
-`Examples/` holds ten small apps, each the minimum screen of a well-known SwiftUI app, with their first drafts, screenshots and a table of what each needed; see its [README](../Examples/README.md). An engine test keeps them validating and rendering. `Examples/census/` holds 40 ordinary prototypes, and `Scripts/census.sh [macos|ios]` counts how many check.
+`Examples/` holds ten small apps, each the minimum screen of a well-known SwiftUI app, with their first drafts, screenshots and a table of what each needed; see its [README](../Examples/Examples.md). An engine test keeps them validating and rendering. `Examples/census/` holds 40 ordinary prototypes, and `Scripts/census.sh [macos|ios]` counts how many check.
 
 ## Not built yet
 

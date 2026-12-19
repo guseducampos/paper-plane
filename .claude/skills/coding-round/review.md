@@ -15,7 +15,7 @@ Spend your effort where a mistake costs most. Skip style preferences that no rul
 
 1. **Claims:** for each claim in the brief, does the code do it? Answer `holds`, `does not hold` or `cannot tell`, with the reason.
 2. **Regressions:** what depended on the old behavior, and does it still work?
-3. **Rules:** does the diff break anything in `AGENTS.md`, a target `README.md` or `Docs/Architecture.md`? Name the rule.
+3. **Rules:** does the diff break anything in `AGENTS.md`, a target `<Target>.md` doc or `Docs/Architecture.md`? Name the rule.
 4. **Improvements:** what would make this simpler, faster or clearer? These never block the round.
 
 ## Risk list

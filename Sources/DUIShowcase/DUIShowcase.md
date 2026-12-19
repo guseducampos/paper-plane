@@ -10,7 +10,7 @@ flowchart LR
     view --> inspector["Inspector<br/>Source editor, Host events, Metrics"]
 ```
 
-The showcase consumes the [DynamicUI library](../DynamicUI/README.md) through the same `makeProgramModel()` entry point as an independent host. The demo catalog, editor, grants and metrics live in the app. Neither library depends on them.
+The showcase consumes the [DynamicUI library](../DynamicUI/DynamicUI.md) through the same `makeProgramModel()` entry point as an independent host. The demo catalog, editor, grants and metrics live in the app. Neither library depends on them.
 
 ## Capabilities demonstrated
 

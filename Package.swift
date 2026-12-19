@@ -23,7 +23,7 @@ let vendoredTargets: [Target] = usesVendoredFrameworks
     ? syntaxModules.map { .binaryTarget(name: $0, path: "\(vendoredFrameworks)/\($0).xcframework") }
     : []
 
-let documentation = ["README.md"]
+func documentation(_ target: String) -> [String] { ["\(target).md"] }
 
 let minimumMacOSVersion = "26.0"
 let minimumIOSVersion = "26.0"
@@ -49,43 +49,43 @@ let package = Package(
         ? []
         : [.package(url: "https://github.com/swiftlang/swift-syntax.git", exact: Version(stringLiteral: swiftSyntaxVersion))],
     targets: vendoredTargets + [
-        .target(name: "EngineDiagnostics", exclude: documentation),
-        .target(name: "EngineBytecode", exclude: documentation),
-        .target(name: "EngineIR", dependencies: ["EngineDiagnostics"], exclude: documentation),
-        .target(name: "EngineParse", dependencies: ["EngineDiagnostics"] + syntaxDependencies, exclude: documentation),
-        .target(name: "EngineResolve", dependencies: ["EngineDiagnostics", "EngineIR", "EngineParse", "EngineBytecode"] + syntaxDependencies, exclude: documentation),
-        .target(name: "EngineCompile", dependencies: ["EngineDiagnostics", "EngineIR", "EngineBytecode"], exclude: documentation),
-        .target(name: "EngineVM", dependencies: ["EngineBytecode"], exclude: documentation),
+        .target(name: "EngineDiagnostics", exclude: documentation("EngineDiagnostics")),
+        .target(name: "EngineBytecode", exclude: documentation("EngineBytecode")),
+        .target(name: "EngineIR", dependencies: ["EngineDiagnostics"], exclude: documentation("EngineIR")),
+        .target(name: "EngineParse", dependencies: ["EngineDiagnostics"] + syntaxDependencies, exclude: documentation("EngineParse")),
+        .target(name: "EngineResolve", dependencies: ["EngineDiagnostics", "EngineIR", "EngineParse", "EngineBytecode"] + syntaxDependencies, exclude: documentation("EngineResolve")),
+        .target(name: "EngineCompile", dependencies: ["EngineDiagnostics", "EngineIR", "EngineBytecode"], exclude: documentation("EngineCompile")),
+        .target(name: "EngineVM", dependencies: ["EngineBytecode"], exclude: documentation("EngineVM")),
         .target(
             name: "Engine",
             dependencies: ["EngineDiagnostics", "EngineParse", "EngineResolve", "EngineCompile", "EngineVM"],
-            exclude: documentation
+            exclude: documentation("Engine")
         ),
-        .target(name: "EngineSwiftUI", dependencies: ["EngineVM"], exclude: documentation),
-        .target(name: "DynamicUI", dependencies: ["Engine", "EngineSwiftUI"], exclude: documentation),
-        .target(name: "BindingGenerator", dependencies: syntaxDependencies, exclude: documentation),
-        .executableTarget(name: "bindgen", dependencies: ["BindingGenerator"], exclude: documentation),
-        .target(name: "ViewSnapshot", exclude: documentation),
-        .target(name: "EngineHarness", dependencies: ["DynamicUI", "Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation),
+        .target(name: "EngineSwiftUI", dependencies: ["EngineVM"], exclude: documentation("EngineSwiftUI")),
+        .target(name: "DynamicUI", dependencies: ["Engine", "EngineSwiftUI"], exclude: documentation("DynamicUI")),
+        .target(name: "BindingGenerator", dependencies: syntaxDependencies, exclude: documentation("BindingGenerator")),
+        .executableTarget(name: "bindgen", dependencies: ["BindingGenerator"], exclude: documentation("bindgen")),
+        .target(name: "ViewSnapshot", exclude: documentation("ViewSnapshot")),
+        .target(name: "EngineHarness", dependencies: ["DynamicUI", "Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation("EngineHarness")),
         .executableTarget(
             name: "dui",
             dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot"],
-            exclude: documentation,
+            exclude: documentation("dui"),
             linkerSettings: recordsSDKVersion
         ),
-        .target(name: "IOSDriver", exclude: documentation),
-        .target(name: "Capabilities", exclude: documentation),
-        .executableTarget(name: "DUIHost", dependencies: ["DynamicUI", "IOSDriver"], exclude: documentation),
+        .target(name: "IOSDriver", exclude: documentation("IOSDriver")),
+        .target(name: "Capabilities", exclude: documentation("Capabilities")),
+        .executableTarget(name: "DUIHost", dependencies: ["DynamicUI", "IOSDriver"], exclude: documentation("DUIHost")),
         .executableTarget(
             name: "DUIShowcase",
             dependencies: ["DynamicUI"],
-            exclude: documentation,
+            exclude: documentation("DUIShowcase"),
             linkerSettings: recordsSDKVersion
         ),
-        .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation),
-        .target(name: "TestBootstrap", path: "Tests/TestBootstrap", exclude: documentation),
-        .testTarget(name: "EngineTests", dependencies: ["DynamicUI", "Engine", "EngineBytecode", "EngineVM", "EngineHarness", "EngineSwiftUI", "ViewSnapshot", "Capabilities", "TestBootstrap"], exclude: documentation),
-        .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator", "dui", "TestBootstrap"], exclude: documentation),
+        .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation("BindingGeneratorTests")),
+        .target(name: "TestBootstrap", path: "Tests/TestBootstrap", exclude: documentation("TestBootstrap")),
+        .testTarget(name: "EngineTests", dependencies: ["DynamicUI", "Engine", "EngineBytecode", "EngineVM", "EngineHarness", "EngineSwiftUI", "ViewSnapshot", "Capabilities", "TestBootstrap"], exclude: documentation("EngineTests")),
+        .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator", "dui", "TestBootstrap"], exclude: documentation("ConformanceTests")),
     ],
     swiftLanguageModes: [.v6]
 )

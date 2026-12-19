@@ -1,6 +1,6 @@
 # DynamicUI
 
-Use this SwiftPM library to put interpreted SwiftUI in a macOS or iOS app. It exports [Engine](../Engine/README.md) and [EngineSwiftUI](../EngineSwiftUI/README.md). For programs that only need output or diagnostics, depend on `Engine` alone.
+Use this SwiftPM library to put interpreted SwiftUI in a macOS or iOS app. It exports [Engine](../Engine/Engine.md) and [EngineSwiftUI](../EngineSwiftUI/EngineSwiftUI.md). For programs that only need output or diagnostics, depend on `Engine` alone.
 
 ```mermaid
 flowchart LR
@@ -36,4 +36,4 @@ Compile source with `compileProgram(source:)` or `compileProgram(files:)`. Handl
 
 The session grants no capabilities or network access by default. Supply `capabilities:` and `network:` at creation only when the host intends to grant them. Use `chrome: .contained` for an inline view that should keep navigation within its own bounds on iOS.
 
-The [standalone counter](../../Integration/Standalone/Sources/ViewHost/main.swift) exercises the public API without a window. The [showcase](../DUIShowcase/README.md) demonstrates a full app using the same API.
+The [standalone counter](../../Integration/Standalone/Sources/ViewHost/main.swift) exercises the public API without a window. The [showcase](../DUIShowcase/DUIShowcase.md) demonstrates a full app using the same API.

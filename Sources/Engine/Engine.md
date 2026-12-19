@@ -1,6 +1,6 @@
 # Engine
 
-The standalone interpreter library connects the compilation stages and the VM. Import `Engine` for headless execution. For an interactive SwiftUI host, import [DynamicUI](../DynamicUI/README.md), which also exposes this API. See the [architecture overview](../../Docs/Architecture.md).
+The standalone interpreter library connects the compilation stages and the VM. Import `Engine` for headless execution. For an interactive SwiftUI host, import [DynamicUI](../DynamicUI/DynamicUI.md), which also exposes this API. See the [architecture overview](../../Docs/Architecture.md).
 
 ## What it builds
 
