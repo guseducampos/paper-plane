@@ -8,7 +8,7 @@
 
 Swift 6.4 · macOS 26+ & iOS 26+ · Apache-2.0 · Pre-release
 
-[Showcase](#showcase) · [Benchmarks](#benchmarks) · [How It Works](#how-it-works) · [Using the Interpreter](#using-the-interpreter) · [Design-System Packages](#design-system-packages) · [CLI (`paperplane`)](#cli-paperplane) · [Docs](#documentation)
+[Showcase](#showcase) · [What You Can Build](#what-you-can-build) · [Benchmarks](#benchmarks) · [How It Works](#how-it-works) · [Using the Interpreter](#using-the-interpreter) · [Design-System Packages](#design-system-packages) · [CLI (`paperplane`)](#cli-paperplane) · [Docs](#documentation)
 
 </div>
 
@@ -79,6 +79,21 @@ Scripts/run-showcase-ios.sh
 ```
 
 *(If you've built the local SwiftSyntax frameworks, prefix with `PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1`.)* See [Sources/PaperPlaneShowcase/PaperPlaneShowcase.md](Sources/PaperPlaneShowcase/PaperPlaneShowcase.md) for the full catalog.
+
+## What You Can Build
+
+Paper Plane lets any macOS or iOS app turn plain SwiftUI source into live, sandboxed native interfaces at runtime. Concrete things you can build today:
+
+| Use Case | Example | Paper Plane Features Used |
+|---|---|---|
+| **Generative UI in AI Chat** | Flight/hotel comparison cards, bill splitters, trip itineraries, and meal planners rendered right inside a chat thread | `ProgramView(cardSizing: .inlineCard)`, `StreamingCompiler`, `HostData`, `Host.sendPrompt` / `Host.emit` |
+| **Interactive Explainers & Calculators** | Exploded mechanical diagrams, compound-savings & options pricing workbenches, study quizzes, and physics/pathfinding sandboxes | `Canvas`, `DragGesture`, `SpatialTapGesture`, `Timer.publish`, Swift Charts, multi-file protocols |
+| **Server-Driven Native Flows** | Dynamic onboarding screens, feature promos, surveys, and campaign pages styled with your app's own components and tokens | `.paperplane` design-system packages (`bundle: .module`, `.xcstrings`, color/image sets, `public` APIs) |
+| **Live Data Dashboards & Readers** | Analytics dashboards, weather & news clients, GitHub browsers, and 10,000-row searchable feeds | `async`/`await`, `.task`, allowlisted `NetworkPolicy`, `LazyVStack` / `List`, `NavigationSplitView`, Swift Charts |
+| **Sandboxed App Plugins & Inspectors** | User-authored macOS/iOS panels, live telemetry widgets, and custom workflow tools that cannot escape their container | Step/memory/task/timer budgets, `chrome: .contained`, opt-in `HostDataProvider` & `LocationProvider` |
+| **Creative & GPU-Accelerated Tools** | Live 3D raymarchers, procedural shader studios, audio-reactive visuals, and direct-manipulation vector editors | `MetalShaderView` (validated MSL on Apple Silicon), `Canvas`, `Shape` |
+
+You can also browse **11 standalone single-file apps** — including Weather, Hacker News, Mastodon Timeline, Expense Tracker, Reminders, Food Truck, Feed Reader, GitHub Repo Browser, and the 7-Speed Bike explorer — in [Examples/Examples.md](Examples/Examples.md).
 
 ## What Paper Plane Supports
 
