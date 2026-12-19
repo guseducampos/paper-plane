@@ -359,13 +359,13 @@ Check that Xcode 27 / Swift 6.4 is active (`swift --version`; if not, point `DEV
 | [Examples/Examples.md](Examples/Examples.md) | Full example apps and screenshots |
 | [Benchmarks/Benchmarks.md](Benchmarks/Benchmarks.md) | Release benchmarks and Apple Silicon baselines |
 | [Development](Docs/Development.md) | SwiftSyntax setup, SDK updates, testing and simulator commands |
-| [Accepted rendering differences](Docs/AcceptedDivergences.md) | Approved exceptions and the programs that demonstrate them |
+| [Accepted differences](Docs/AcceptedDivergences.md) | Approved exceptions and the programs that demonstrate them |
 | [Docs/Pending.md](Docs/Pending.md) | Known gaps, rejected features, and open items |
 | [SECURITY.md](SECURITY.md) | Security model, sandbox limits & vulnerability reporting |
 
 ## Known Limits & Pre-Release Status
 
-Paper Plane is pre-release (no tagged versions yet; APIs can change between commits). Every program the engine accepts compiles with `swiftc`, with a small set of explicitly documented state/timing differences in [Accepted rendering differences](Docs/AcceptedDivergences.md). See [Pending](Docs/Pending.md) for open issues and [KnownDivergences](Conformance/KnownDivergences) for reproducing programs.
+Paper Plane is pre-release (no tagged versions yet; APIs can change between commits). Every program the engine accepts compiles with `swiftc`, with a small set of explicitly documented state/timing differences in [Accepted differences](Docs/AcceptedDivergences.md). See [Pending](Docs/Pending.md) for open issues and [KnownDivergences](Conformance/KnownDivergences) for reproducing programs.
 
 ## Issues & Contributions
 

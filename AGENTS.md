@@ -23,7 +23,7 @@ After each Xcode update, set `macOSSDKVersion` in `Package.swift` to the install
 
 ## Architecture
 
-Keep each stage in a separate SwiftPM target with one-way dependencies. Use Kiln, SwiftScript and Bitrig writeups only as references. Keep AppKit and capability frameworks out of engine targets, and SwiftSyntax out of the VM and bridges.
+Keep each stage in a separate SwiftPM target with one-way dependencies. Keep AppKit and capability frameworks out of engine targets, and SwiftSyntax out of the VM and bridges.
 
 1. Parse incrementally with SwiftSyntax. Stream complete declarations as soon as the root view is available.
 2. Resolve names, overloads, implicit members, generics and protocol extensions statically. Never guess at runtime.
@@ -35,7 +35,7 @@ The root is `struct ContentView: View`, constructible without arguments. Preserv
 
 ## Language contract
 
-- Every accepted program must compile with `swiftc` and behave the same, subject only to the [accepted rendering differences](Docs/AcceptedDivergences.md). Reject anything else the engine cannot match. No exception relaxes Swift validity.
+- Every accepted program must compile with `swiftc` and behave the same, subject only to the [accepted differences](Docs/AcceptedDivergences.md). Reject anything else the engine cannot match. No exception relaxes Swift validity.
 - Read or reject every part of each syntax node, including modifiers, attributes, effects, generics and initial values. Never silently skip syntax, API names or arguments.
 - Return typed diagnostics with line, column, unsupported item and a supported alternative when one exists. Tests assert on fields. Validation succeeds only when the program can render as written.
 
@@ -84,16 +84,16 @@ Avoid existentials, `Any` and per-instruction allocations on VM hot paths. After
 - Update the [architecture overview](Docs/Architecture.md) and each affected target's `<Target>.md` in the same commit when responsibilities, limits or files change. Give new targets a diagram and exclude the document in `Package.swift`. Update references when moving files.
 - Keep this file concise. Put project-wide rules here, workflow steps in the skill, and implementation details, experiments and troubleshooting in the relevant docs. Keep `CLAUDE.md` to its single `@AGENTS.md` import.
 
-## Required reading by task
+## Reference guides
 
-Read the affected target's guide before changing it. Use these starting points for work that crosses targets.
+Use these guides when you need clarification on how a part of the engine works.
 
-| Task | Read first |
+| Topic | Guides |
 |---|---|
 | Builds, SDK updates, simulator | [Development](Docs/Development.md) |
 | Syntax, language support, modules | [Parse](Sources/EngineParse/EngineParse.md), [Resolve](Sources/EngineResolve/EngineResolve.md), [Compile](Sources/EngineCompile/EngineCompile.md) |
 | Execution, state, rendering | [VM](Sources/EngineVM/EngineVM.md), [SwiftUI](Sources/EngineSwiftUI/EngineSwiftUI.md), [Accepted differences](Docs/AcceptedDivergences.md) |
 | Host integration, capabilities | [Engine](Sources/Engine/Engine.md), [PaperPlane](Sources/PaperPlane/PaperPlane.md), [Capability contract](Docs/Architecture.md#capabilities) |
 | Generated APIs, design systems | [Binding generator](Sources/BindingGenerator/BindingGenerator.md), [Packages](Docs/Architecture.md#design-system-packages) |
-| Hot paths, speed or memory settings | Follow the [high-performance Swift skill](.agents/skills/high-performance-swift/SKILL.md) and [benchmarks](Benchmarks/Benchmarks.md) |
+| Hot paths, speed or memory settings | [High-performance Swift skill](.agents/skills/high-performance-swift/SKILL.md) and [benchmarks](Benchmarks/Benchmarks.md) |
 | Test harness and snapshots | [Conformance tests](Tests/ConformanceTests/ConformanceTests.md), [Harness](Sources/EngineHarness/EngineHarness.md), [Snapshots](Sources/ViewSnapshot/ViewSnapshot.md) |

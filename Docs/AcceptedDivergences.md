@@ -1,4 +1,4 @@
-# Accepted rendering differences
+# Accepted differences
 
 Every accepted program must compile with `swiftc`. The owner approved only the cases below. A disabled comparison or an entry in [Pending](Pending.md) alone does not grant an exception. Fix or reject new differences unless the owner approves them and a reproducing program documents the behavior.
 

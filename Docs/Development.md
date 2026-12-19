@@ -13,7 +13,7 @@ A clone or a package consumer builds from the source dependency pinned by `swift
 
 The framework script uses the deprecated `swift build --build-system native` option. Revisit it when SwiftPM removes that option.
 
-In debug builds, parsing 40,000 children took 7.0 s of CPU time with source SwiftSyntax and 1.8 s with the frameworks. Release builds of `compile-500-lines.swift` took 3.58 ms and 3.65 ms respectively over five alternating runs (medians). Use release builds for performance claims.
+In debug builds, compiling a program with 40,000 child views took 7.0 s of CPU time with source SwiftSyntax and 1.8 s with the frameworks. Release builds of `compile-500-lines.swift` took 3.58 ms and 3.65 ms respectively over five alternating runs (medians). Use release builds for performance claims.
 
 ## Programs and tests
 
