@@ -73,6 +73,39 @@ SwiftUI still does all layout and drawing. After each update, `ProgramModel` mer
 
 A bridged control can show a value its node no longer holds: typed text that a later action in the same batch reset, or a write the program ignored. The node then equals the old one, so SwiftUI would skip the control and keep showing the typed text. When a batch settles a write whose value differs from the bound value in the published tree, `ProgramModel` bumps its published `epoch`, which makes every context unequal and redraws the whole tree once. Ordinary typing, where the program keeps what was typed, does not bump it.
 
+## Update ordering
+
+Rebuild all leased rows with the tree once per SwiftUI update. Run an idle binding setter inside SwiftUI's call, including computed and animated bindings, and render in the next pass. Skip unchanged writes. A click or key event joins an open update made only of writes and renders after its batch. Keep removed actions available for pending disappearance callbacks. See [burst typing](../../Conformance/Interactive/formatted-field-computed-binding-typed-in-a-burst.swift) and [removing a view while typing](../../Conformance/Interactive/text-field-typing-removes-a-view-with-on-disappear.swift).
+
+Unattended work renders in SwiftUI's pass. If that pass arrived while a batch rested, flush before the next batch starting with a task resumption or timer tick. Never insert an extra pass between an action callback and its program code. [Repeated appearances](../../Conformance/Interactive/on-appear-flips-a-view-once-per-frame.swift) once fired about 1,200 times per second that way.
+
+Never read an `@Observable` property inside `ProgramView.body`, even for a comparison before a write. That registers an extra dependency. Changes published there can reach other views outside the transaction and lose animations. Deliver revisions through each site's and slot's own key path in `lazyRowRevisions`.
+
+A geometry reader reports its size on a later turn at most once per display frame. Build its content only after the first real measurement so callbacks cannot see a fictitious zero size. Run no program code in the geometry layout callback. Snapshots must draw until sizes settle.
+
+## Row identity
+
+- Use `_UnaryViewAdaptor` for single-view lazy stack and grid rows. Counting an erased row can otherwise build every row before a distant jump.
+- In a list or iOS form, root the slot in a one-child `Layout`. The adaptor loses state on cell reuse. Root conditionals or `AnyView` defeat laziness. Keep rows that need tags or list modifiers to propagate to the list eager. See [accepted differences](../../Docs/AcceptedDivergences.md#lazy-rows).
+- Use `EngineTag` for explicit selection. Indexed `ChildViews` provide implicit integer tags even for untagged children. Use fixed `SlotChildren` only when the child count cannot change at a source position.
+- Avoid `EquatableView` and `.equatable()` around children. SwiftUI needs their structure for grids and empty children.
+
+## Bridge stack limits
+
+Keep `build` a small dispatcher and generated APIs in separate non-inlined functions. A 60 KB inline frame once overflowed the stack at 127 modifiers. Preserve erased breaks at `maximumTypedModifierChain` and erase modifiers with view-valued arguments. Count new eager recursion in `EagerBuild.depth`. Keep `renderView` lazy inside typed regions. Check all three shapes in debug and release with `worstProgramsStayWithinTheWholeStackBudget`.
+
+## Presentation boundaries
+
+On macOS, keep bars and presentations inside the program's bounds. Everything a program can observe, and everything outside the bar, must match `swiftc`. On iOS, native bars belong to the host window and native sheets can impersonate host UI. Use `ProgramSession(chrome: .contained)` alongside trusted controls. The session owns this choice. Preserve `navigationChromeMismatch` and the [approved callback ordering](../../Docs/AcceptedDivergences.md#ios-navigation).
+
+Stop after 16 presentation starts in four seconds on iOS. Preserve the 12-level nesting limit for navigation, tabs, pickers and presentations and the four-level macOS limit for `ContentUnavailableView`.
+
+## Resource isolation
+
+Use the empty `programResourceBundle` for program-supplied keys, assets and images. Resolve engine titles from system frameworks. Only `bundle: .module` with package resources may reach that module's own assets. Keep `Font.custom`, `String(localized:)`, `NSLocalizedString` and `Bundle` rejected. Test new paths with `HostResourceTests`. Geometry can reveal device metrics, locale-dependent widths and the size offered by the host. Sending those values still requires a network grant.
+
+Discard every `openURL` action in `SandboxedContent`, including Markdown links. Record requests in `ProgramModel.openURLRequests` and forward them through `ProgramView(openURL:)`. Keep `@Environment(\.openURL)` rejected until it follows this path. Scope `@AppStorage` to a session or a host-supplied per-program store. Never expose `UserDefaults`.
+
 ## Files
 
 - `InterpretedView.swift`: the hand-written entry point, `DesignTokens`, `SandboxedContent` and `ChildViews`.
