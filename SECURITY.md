@@ -1,6 +1,6 @@
 # Security
 
-Dynamic-UI runs Swift source written by a model, and that source can be shaped by content the model read. The engine treats every program as untrusted. [Capabilities and safety](AGENTS.md#capabilities-and-safety) lists the rules it enforces.
+Paper Plane runs Swift source written by a model, and that source can be shaped by content the model read. The engine treats every program as untrusted. [Capabilities and safety](AGENTS.md#capabilities-and-safety) lists the rules it enforces.
 
 ## What to report
 

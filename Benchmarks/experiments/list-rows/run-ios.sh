@@ -7,7 +7,7 @@ if [ $# -lt 1 ]; then
     exit 2
 fi
 
-readonly ROWS_BUNDLE_ID=org.dynamicui.listrows
+readonly ROWS_BUNDLE_ID=org.paperplane.listrows
 readonly SOURCE="$REPO_ROOT/Benchmarks/experiments/list-rows/rows.swift"
 readonly WORK="$IOS_SCRATCH/list-rows"
 readonly ROWS_APP="$WORK/ListRows.app"
@@ -26,7 +26,7 @@ build_rows_app() {
         -target "arm64-apple-ios$(minimum_ios)-simulator" -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
         "$SOURCE" -o "$ROWS_APP/ListRows" >&2
     write_info_plist "$ROWS_APP/Info.plist"
-    sed -i '' -e "s/<string>DUIHost<\/string>/<string>ListRows<\/string>/g" -e "s/$BUNDLE_ID/$ROWS_BUNDLE_ID/" "$ROWS_APP/Info.plist"
+    sed -i '' -e "s/<string>PaperPlaneHost<\/string>/<string>ListRows<\/string>/g" -e "s/$BUNDLE_ID/$ROWS_BUNDLE_ID/" "$ROWS_APP/Info.plist"
     codesign --force --sign - "$ROWS_APP" >/dev/null 2>&1
     echo "$key" > "$WORK/key"
 }

@@ -7,7 +7,7 @@ swiftc -O -target arm64-apple-macosx26.0 semantics.swift -o semantics
 ./semantics <container> <data> <rows> [vary] [nodata] [long settle=ms steps=n by=points]
 swiftc -O -target arm64-apple-macosx26.0 cost.swift -o cost
 ./cost <container> <data> <rows>
-.build/release/dui bench Benchmarks/experiments/lazy-rows/engine-lazy-simple-rows.swift
+.build/release/paperplane bench Benchmarks/experiments/lazy-rows/engine-lazy-simple-rows.swift
 ```
 
 Containers: `lazyvstack`, `lazyhstack`, `lazyvgrid` (3 columns), `list`, `listsection` (`List { Section { ForEach } }`), `form` (`Form { Section { ForEach } }`), `table`, and `vstack` (eager, for comparison), each in a 400 x 500 point viewport under a counter. Data for `semantics`: `rangecounted` (`ForEach(0..<n, id: \.countedSelf)`, which counts id reads), `identifiable` (structs whose computed `id` counts reads) and `selfid` (`id: \.self` over a `Hashable` struct that counts `hash` and `==`). Rows are 30 points high, or 24 to 72 with `vary`.
@@ -102,7 +102,7 @@ Lazy stacks and grids are independent of N, for updates, inserts and scrolling. 
 
 ## The engine today, for comparison
 
-`engine-lazy-simple-rows.swift` (a `Text` with a frame per row) and `engine-lazy-toggle-rows.swift` (the toggle row above) in a `LazyVStack`, release `dui bench`, view build / rebuild / press to frame, ms:
+`engine-lazy-simple-rows.swift` (a `Text` with a frame per row) and `engine-lazy-toggle-rows.swift` (the toggle row above) in a `LazyVStack`, release `paperplane bench`, view build / rebuild / press to frame, ms:
 
 | Rows | Simple rows | Toggle rows |
 |---|---|---|

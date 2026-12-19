@@ -34,16 +34,16 @@ Change only what the plan needs. If the plan turns out to be wrong, update it an
 
 ## 4. Check
 
-On a machine with the prebuilt SwiftSyntax frameworks, every `swift build`, `swift test` and `swift run` below takes `DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS=1` in front, as `AGENTS.md` Toolchain says. Without it the command builds SwiftSyntax from source, rebuilds the engine, and `swift test` fails seven caps on compile time.
+On a machine with the prebuilt SwiftSyntax frameworks, every `swift build`, `swift test` and `swift run` below takes `PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1` in front, as `AGENTS.md` Toolchain says. Without it the command builds SwiftSyntax from source, rebuilds the engine, and `swift test` fails seven caps on compile time.
 
 | Changed | Check |
 |---|---|
-| Anything | `DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS=1 swift test` |
+| Anything | `PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1 swift test` |
 | Compile stages or VM | Release benchmarks from `Benchmarks/Benchmarks.md`, compared with its baseline |
 | A rule of Swift behavior, or a new check | Commit or stash the work first, then break the rule on purpose, see a test fail, and restore the code. Restoring a file with `git checkout` discards every uncommitted change in it |
-| `Package.swift` or `Scripts/` | Also build from source, as outside users do: `env -u DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS swift build --scratch-path .build/from-source` |
-| `Package.swift`, a public declaration of `Engine`, `EngineSwiftUI` or `DynamicUI`, or `Integration/` | `Scripts/check-standalone.sh`, which builds the outside consumer from source in an empty build folder, about 40 seconds |
-| Code under `#if !DEBUG` or release-only storage | `swift test -c release`, then rebuild `dui` cleanly before benchmarking |
+| `Package.swift` or `Scripts/` | Also build from source, as outside users do: `env -u PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS swift build --scratch-path .build/from-source` |
+| `Package.swift`, a public declaration of `Engine`, `EngineSwiftUI` or `PaperPlane`, or `Integration/` | `Scripts/check-standalone.sh`, which builds the outside consumer from source in an empty build folder, about 40 seconds |
+| Code under `#if !DEBUG` or release-only storage | `swift test -c release`, then rebuild `paperplane` cleanly before benchmarking |
 | `.claude/` or other tooling | Run the new path end to end once, the way it will really be used |
 | A target's behavior, limits or files | Update the docs, as `AGENTS.md` Conventions says |
 

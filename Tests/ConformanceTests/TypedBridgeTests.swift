@@ -137,7 +137,7 @@ func controlsWithAndWithoutADecorator() throws {
 @MainActor
 @Test("The test process lifts the typed chain budget before any test draws, while hosts keep the cap")
 func testProcessesLiftTheChainBudget() {
-    #expect(ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_LIMIT"] == String(testTypedChainLimit()))
+    #expect(ProcessInfo.processInfo.environment["PAPER_PLANE_TYPED_CHAIN_LIMIT"] == String(testTypedChainLimit()))
     #expect(TypedChainBudget.limit == testTypedChainLimit())
     #expect(typedChainBudgetUnits == 10_500)
 }
@@ -150,12 +150,12 @@ private func nestedStacks(_ depth: Int) -> String {
     (0..<depth).reduce("Text(\"x\")") { inner, _ in "VStack { Text(\"a\"); \(inner) }" }
 }
 
-@Test("Typed children are the default shape, DUI_TYPED_SLOTS selects the round 46 shape and DUI_ERASED_BRIDGE the erased one")
+@Test("Typed children are the default shape, PAPER_PLANE_TYPED_SLOTS selects the round 46 shape and PAPER_PLANE_ERASED_BRIDGE the erased one")
 func bridgeShapeFromTheEnvironment() {
     #expect(BridgeShape.shape(in: [:]) == .typedChildren)
-    #expect(BridgeShape.shape(in: ["DUI_TYPED_SLOTS": "1"]) == .typed)
-    #expect(BridgeShape.shape(in: ["DUI_ERASED_BRIDGE": "1"]) == .erased)
-    #expect(BridgeShape.shape(in: ["DUI_ERASED_BRIDGE": "1", "DUI_TYPED_SLOTS": "1"]) == .erased)
+    #expect(BridgeShape.shape(in: ["PAPER_PLANE_TYPED_SLOTS": "1"]) == .typed)
+    #expect(BridgeShape.shape(in: ["PAPER_PLANE_ERASED_BRIDGE": "1"]) == .erased)
+    #expect(BridgeShape.shape(in: ["PAPER_PLANE_ERASED_BRIDGE": "1", "PAPER_PLANE_TYPED_SLOTS": "1"]) == .erased)
 }
 
 @MainActor

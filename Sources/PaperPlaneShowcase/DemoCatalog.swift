@@ -1,4 +1,4 @@
-import DynamicUI
+import PaperPlane
 import Foundation
 
 public enum DemoSection: String, CaseIterable, Identifiable, Sendable {

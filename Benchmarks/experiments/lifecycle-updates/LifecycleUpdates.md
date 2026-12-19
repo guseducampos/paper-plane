@@ -7,12 +7,12 @@ swiftc -O -parse-as-library -target arm64-apple-macosx26.0 compiled.swift -o com
 ./compiled <mode> [options]
 Benchmarks/experiments/lifecycle-updates/run-ios.sh <mode> [options]
 cp host.swift /tmp/x/main.swift && swiftc -O /tmp/x/main.swift engine/appear-state.swift -o app && ./app click
-DUI_PROBE=1 DUI_FOLD=none|marker DUI_BOXED=1 <scratch dui> time engine/appear-state.swift '[0]'
+PAPER_PLANE_PROBE=1 PAPER_PLANE_FOLD=none|marker PAPER_PLANE_BOXED=1 <scratch paperplane> time engine/appear-state.swift '[0]'
 ```
 
 `compiled.swift` hosts one probe view in an off-screen window, logs every action and every `body` evaluation of the view that reads the written state, prefixed with the number of main run-loop turns so far (a `CFRunLoopObserver` on before-waiting, ordered last), and drives the window from code. Modes: `appear` (17 rows appear when a gate opens; `first` shows them in the first frame), `observable`, `task`, `scroll` (a `LazyVStack` scrolled one screen twice), `changewrites`, `geometry`, `click` (a real mouse event on a button, `rows=10`), `anim` (`withAnimation` in odd rows; `block` in the last half; `oneaction` writes the same six times from one action), `chain` (`levels=`, `width=`), `cache` (the program of `Conformance/Interactive/lazy-rows-state-cache-boundary.swift` with a `@StateObject` lease per row, scrolled 25 steps of 600 points, `steps=` to change that; `nowrites`, `custom`, `sametag`, `nostorage`, `twocaptures`, `samecapture`, `boxedcapture`, `anystack`, `conditionalrow`, `wrap=<kind>`, `directinner`, `directswitch`, `directswitchreads`, `directswitcheq`, `directslot`, `indexedeq` and `tensiblings` change how the `ForEach` is written or what sits between it and the lazy stack), and `selffeed` (`deferred` postpones each `onAppear` write by one SwiftUI pass). `run-ios.sh` builds the same file as an iOS app and runs it on the existing iPhone 17 (iOS 27.2) like `lazy-rows/run-ios.sh`.
 
-`engine/` holds the same cases as standalone programs, each a valid `swiftc` program with a Show button. `host.swift` compiles any of them with `swiftc` into an app that clicks the button or scrolls, so both builds print from one source. `prototype.diff` is the uncommitted scratch change the engine numbers come from: counters printed with `DUI_PROBE=1` (batches, root renders, publishes, `ProgramView` bodies as SwiftUI updates that consume a tree, rests, lazy row layout calls, turn markers interleaved with program output), fold modes chosen by `DUI_FOLD` (`async`, `perform`, `token`, `marker`), and `DUI_BOXED=1`, a lazy rows closure that captures only stable values.
+`engine/` holds the same cases as standalone programs, each a valid `swiftc` program with a Show button. `host.swift` compiles any of them with `swiftc` into an app that clicks the button or scrolls, so both builds print from one source. `prototype.diff` is the uncommitted scratch change the engine numbers come from: counters printed with `PAPER_PLANE_PROBE=1` (batches, root renders, publishes, `ProgramView` bodies as SwiftUI updates that consume a tree, rests, lazy row layout calls, turn markers interleaved with program output), fold modes chosen by `PAPER_PLANE_FOLD` (`async`, `perform`, `token`, `marker`), and `PAPER_PLANE_BOXED=1`, a lazy rows closure that captures only stable values.
 
 M1 Pro, macOS 27.2.1, Swift 6.4.2, release builds, load average below 4 for every timing.
 
@@ -42,7 +42,7 @@ So the actions of one update behave as one action: their writes fold into the ne
 
 Every lifecycle action reaches `ProgramModel.performUnattended`, which starts a batch with `Task.immediate` inside the callback; the batch renders and publishes before the callback returns, so 17 `onAppear` actions are 17 batches. SwiftUI coalesces the 17 publishes into one update, so the number of SwiftUI updates already equals the compiled build's in every case below except chains; the extra cost is the renders, and the printed difference is in `onChange`, whose old value comes from the engine's latest render, not from the previous SwiftUI update.
 
-Per case (the step after the click, or the first frame for `appear-first` and each scroll step for `scroll`): batches, root renders, SwiftUI updates, rests, step time and longest stall in ms (`dui time`), and whether the printed output equals the `swiftc` build of the same source. `marker` is the fold prototype described below.
+Per case (the step after the click, or the first frame for `appear-first` and each scroll step for `scroll`): batches, root renders, SwiftUI updates, rests, step time and longest stall in ms (`paperplane time`), and whether the printed output equals the `swiftc` build of the same source. `marker` is the fold prototype described below.
 
 | Program | Mode | Batches | Renders | Updates | Rests | ms | Same output |
 |---|---|---|---|---|---|---|---|
@@ -64,8 +64,8 @@ What differs today, each line of output:
 - When a batch rests part way through an update (`appear-task`), SwiftUI updates in between with a tree that has only some of the writes: `onChange count` fires twice (`7->8`, `8->17`) where `swiftc` fires once, and that intermediate tree is drawn.
 - Animated writes from several actions: `onChange count 5->6` twice where `swiftc` prints `0->1`, `1->2`.
 - Chains: each link is a batch and a publish, rests split the chain across turns, so SwiftUI's two-per-frame limit restarts and `onChange level` fires 8 more times in 30 links.
-- `geometry`: the reader's `onChange(of: proxy.size.height)` did not print in these `dui time` runs, also without any `onAppear` (`engine/geometry-resize.swift`). Round 51 found this was the measurement, not the engine: `dui show` prints `reader onChange 20.0->37.0`, and `Conformance/Interactive/geometry-reader-resized-by-a-press-fires-on-change.swift` matches the `swiftc` build's `reader height 20.0 37.0` and `reader width 200.0 217.0` after each press; `dui time` closed the window before SwiftUI's next update ran the reader's `onChange`.
-- `scroll`: lazy rows appear in no fixed order in either build, and `dui time` closing the window runs `onDisappear` for the visible rows; apart from those, folding makes the `onChange` values equal.
+- `geometry`: the reader's `onChange(of: proxy.size.height)` did not print in these `paperplane time` runs, also without any `onAppear` (`engine/geometry-resize.swift`). Round 51 found this was the measurement, not the engine: `paperplane show` prints `reader onChange 20.0->37.0`, and `Conformance/Interactive/geometry-reader-resized-by-a-press-fires-on-change.swift` matches the `swiftc` build's `reader height 20.0 37.0` and `reader width 200.0 217.0` after each press; `paperplane time` closed the window before SwiftUI's next update ran the reader's `onChange`.
+- `scroll`: lazy rows appear in no fixed order in either build, and `paperplane time` closing the window runs `onDisappear` for the visible rows; apart from those, folding makes the `onChange` values equal.
 
 None of these programs is in the conformance suite; the suite compares output and frames, and its `onAppear` programs (`on-appear-in-rows`, `on-appear-loads-initial-data`, `on-appear-and-on-disappear-under-an-if`, the lazy rows programs) print nothing that depends on how many renders an update took.
 
@@ -91,9 +91,9 @@ The marker hook changes SwiftUI's own behaviour in one measured pattern. `engine
 | Today | 7, 7, 7 | 167 | 17.7 | 15.3 |
 | Marker fold | 1, 1, 1 | 167 | 12.7 | 10.2 |
 | `async` or `perform` fold | 1, 1, 1 | 167 | 13.1 | 7.1 |
-| Stable lazy rows closure (`DUI_BOXED=1`) | 7, 7, 7 | 347 | 21.9 | 16.7 |
+| Stable lazy rows closure (`PAPER_PLANE_BOXED=1`) | 7, 7, 7 | 347 | 21.9 | 16.7 |
 | Marker fold and stable closure | 1, 1, 1 | 347 | 12.9 | 10.1 |
-| No publish after the first frame (`DUI_NOPUBLISH=1`, `cache-empty-on-appear.swift`) | 7, 7, 0 | 347 | | |
+| No publish after the first frame (`PAPER_PLANE_NOPUBLISH=1`, `cache-empty-on-appear.swift`) | 7, 7, 0 | 347 | | |
 | Empty `onAppear` (`cache-empty-on-appear.swift`) | 7, 7, 1 | 167 | 17.2 | 14.9 |
 | No `onAppear` (`cache-no-on-appear.swift`) | 0 | 347 | 10.6 | 7.9 |
 | No `onAppear`, a button pressed after each step (`cache-no-on-appear-with-tick.swift`) | 1 per press | 187 | | |
@@ -104,7 +104,7 @@ So the shorter cache is not caused by the number of batches: one batch and one p
 
 Round 51's fix pass asked what sits between the lazy stack and the `ForEach` in the bridge's other shapes, with `compiled cache <option> steps=17`, leases alive after 17 steps (the base program keeps 347). A view holding an `Int` that changes every update and returning a `ForEach` whose closure captures only unchanged values keeps 347 placed directly in the lazy stack (`directinner`) or behind a plain view that passes the `Int` on (`directslot`), and 174 behind a `switch` (`directswitch`, `wrap=inner`, which also sits behind the program's own `if`), behind an `Equatable` view that compares the `Int` (`wrap=slot`, `wrap=slotany` with `AnyView`), behind a `switch` of such slots (`wrap=slots`, the shape of `SlotChildren`), or inside an index `ForEach` whose closure captures the changing array (`wrap=indexed`, the shape of `ChildViews`; 347 when the array stays the same, `wrap=indexedstable`). With a `@StateObject` store and `_UnaryViewAdaptor` rows, as `LazyRowsView` draws them, 174 and 167 (`wrap=innerstore`, `innerstoreunary`, `slotstore`). The same view behind the `switch` keeps 347 when it runs again because it reads the changed value through observation (`directswitchreads`) or when it is `Equatable` and compares equal (`directswitcheq`); behind the index `ForEach` an equal `Equatable` child does not help (`indexedeq`, 174). `AnyView` around the whole lazy stack changes nothing (`anystack`, 347). So the engine now keeps leased rows out of the tree SwiftUI compares and hands them to `LazyRowsView` through observation. Ten views before the lazy `ForEach` keep 288 (`tensiblings`).
 
-`DUI_BOXED=1` passes the built rows and the render context through a `@StateObject` box the closure captures, so the closure is equal across publishes. In the prototype the row slots then no longer see rows the batch rebuilt (20 slot bodies a step instead of 40), which is harmless in this program, whose rows never change after they appear, but wrong in general; a real version must hand each slot its row through something the slot observes.
+`PAPER_PLANE_BOXED=1` passes the built rows and the render context through a `@StateObject` box the closure captures, so the closure is equal across publishes. In the prototype the row slots then no longer see rows the batch rebuilt (20 slot bodies a step instead of 40), which is harmless in this program, whose rows never change after they appear, but wrong in general; a real version must hand each slot its row through something the slot observes.
 
 ## iOS
 

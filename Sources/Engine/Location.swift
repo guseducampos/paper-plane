@@ -203,7 +203,7 @@ private final class LocationAnswerBox: @unchecked Sendable {
 }
 
 final class ProviderExecutor: TaskExecutor, @unchecked Sendable {
-    private let queue = DispatchQueue(label: "dynamic-ui.location-provider")
+    private let queue = DispatchQueue(label: "paper-plane.location-provider")
 
     func enqueue(_ job: consuming ExecutorJob) {
         let unowned = UnownedJob(job)

@@ -9,28 +9,28 @@ struct HostResourceBundle {
     let root: URL
     let app: URL
 
-    var executable: URL { app.appending(path: "Contents/MacOS/dui") }
+    var executable: URL { app.appending(path: "Contents/MacOS/paperplane") }
     var resources: URL { app.appending(path: "Contents/Resources") }
 
     static func makeWithOnlyALocalization(_ language: String) throws -> HostResourceBundle {
-        let root = FileManager.default.temporaryDirectory.appending(path: "dui-host-language-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appending(path: "paperplane-host-language-\(UUID().uuidString)")
         let bundle = HostResourceBundle(root: root, app: root.appending(path: "Host.app"))
         let manager = FileManager.default
         try manager.createDirectory(at: bundle.resources.appending(path: "\(language).lproj"), withIntermediateDirectories: true)
         try manager.createDirectory(at: bundle.executable.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try manager.copyItem(at: duiExecutable, to: bundle.executable)
+        try manager.copyItem(at: paperplaneExecutable, to: bundle.executable)
         try bundle.writeInfo(developmentRegion: language)
         try Data("\"greeting\" = \"Hallo\";\n".utf8).write(to: bundle.resources.appending(path: "\(language).lproj/Localizable.strings"))
         return bundle
     }
 
     static func make() async throws -> HostResourceBundle {
-        let root = FileManager.default.temporaryDirectory.appending(path: "dui-host-resources-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appending(path: "paperplane-host-resources-\(UUID().uuidString)")
         let bundle = HostResourceBundle(root: root, app: root.appending(path: "Host.app"))
         let manager = FileManager.default
         try manager.createDirectory(at: bundle.resources.appending(path: "en.lproj"), withIntermediateDirectories: true)
         try manager.createDirectory(at: bundle.executable.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try manager.copyItem(at: duiExecutable, to: bundle.executable)
+        try manager.copyItem(at: paperplaneExecutable, to: bundle.executable)
         try bundle.writeInfo()
         let strings = hostResourceFixtures.appending(path: "Localizable.strings")
         try manager.copyItem(at: strings, to: bundle.resources.appending(path: "en.lproj/Localizable.strings"))
@@ -46,8 +46,8 @@ struct HostResourceBundle {
 
     private func writeInfo(developmentRegion: String = "en") throws {
         let info: [String: Any] = [
-            "CFBundleExecutable": "dui",
-            "CFBundleIdentifier": "dynamicui.tests.host-resources",
+            "CFBundleExecutable": "paperplane",
+            "CFBundleIdentifier": "paperplane.tests.host-resources",
             "CFBundlePackageType": "APPL",
             "CFBundleDevelopmentRegion": developmentRegion,
             "CFBundleName": "Host",
@@ -111,13 +111,13 @@ struct HostResourceTests {
         let host = try await HostResourceBundle.make()
         defer { host.remove() }
         let program = hostResourceFixtures.appending(path: name)
-        let bare = try await render(program, with: duiExecutable, into: host.root, name: "bare")
+        let bare = try await render(program, with: paperplaneExecutable, into: host.root, name: "bare")
         let hosted = try await render(program, with: host.executable, into: host.root, name: "hosted")
         #expect(
             sortedLines(hosted.output) == sortedLines(bare.output),
             "output differs:\nbare\n\(String(decoding: bare.output, as: UTF8.self))\nhosted\n\(String(decoding: hosted.output, as: UTF8.self))"
         )
-        let saved = host.root.deletingLastPathComponent().appending(path: "dui-host-resources-mismatch-\(name)")
+        let saved = host.root.deletingLastPathComponent().appending(path: "paperplane-host-resources-mismatch-\(name)")
         if hosted.image != bare.image {
             try? FileManager.default.createDirectory(at: saved, withIntermediateDirectories: true)
             try? bare.image.write(to: saved.appending(path: "bare.png"))
@@ -131,7 +131,7 @@ struct HostResourceTests {
         let host = try HostResourceBundle.makeWithOnlyALocalization("de")
         defer { host.remove() }
         let program = hostResourceFixtures.appending(path: "errors.swift")
-        let bare = try await render(program, with: duiExecutable, into: host.root, name: "bare")
+        let bare = try await render(program, with: paperplaneExecutable, into: host.root, name: "bare")
         let hosted = try await render(program, with: host.executable, into: host.root, name: "hosted")
         #expect(
             hosted.output == bare.output,

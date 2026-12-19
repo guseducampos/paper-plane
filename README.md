@@ -1,45 +1,45 @@
 <div align="center">
 
-<img src="assets/icon.png" width="96" height="96" alt="Dynamic-UI icon">
+<img src="assets/icon.png" width="96" height="96" alt="Paper Plane icon">
 
-# Dynamic-UI
+# Paper Plane
 
 **Run agent-generated Swift & SwiftUI inside your macOS or iOS app — natively, sandboxed, and with zero compile step.**
 
 Swift 6.4 · macOS 26+ & iOS 26+ · Apache-2.0 · Pre-release
 
-[Showcase](#showcase) · [Benchmarks](#benchmarks) · [How It Works](#how-it-works) · [Using the Interpreter](#using-the-interpreter) · [Design-System Packages](#design-system-packages) · [CLI (`dui`)](#cli-dui) · [Docs](#documentation)
+[Showcase](#showcase) · [Benchmarks](#benchmarks) · [How It Works](#how-it-works) · [Using the Interpreter](#using-the-interpreter) · [Design-System Packages](#design-system-packages) · [CLI (`paperplane`)](#cli-paperplane) · [Docs](#documentation)
 
 </div>
 
 ---
 
-Dynamic-UI is an in-process Swift and SwiftUI interpreter written in Swift. It parses, statically resolves, and compiles Swift source into compact bytecode in a few milliseconds, executes it on a suspendable VM, and renders **real native SwiftUI views**.
+Paper Plane is an in-process Swift and SwiftUI interpreter written in Swift. It parses, statically resolves, and compiles Swift source into compact bytecode in a few milliseconds, executes it on a suspendable VM, and renders **real native SwiftUI views**.
 
-Every program Dynamic-UI accepts also compiles with `swiftc` and behaves the same. Unsupported syntax or APIs fail statically with structured, agent-readable diagnostics instead of silently misbehaving.
+Every program Paper Plane accepts also compiles with `swiftc` and behaves the same. Unsupported syntax or APIs fail statically with structured, agent-readable diagnostics instead of silently misbehaving.
 
 ## Showcase
 
-All of the apps below are **plain SwiftUI source files interpreted live inside `DUIShowcase` on macOS** — with GPU Metal shaders, `Canvas`, Swift Charts, multi-file protocols, inline AI chat cards, and host-controlled sandbox capabilities:
+All of the apps below are **plain SwiftUI source files interpreted live inside `PaperPlaneShowcase` on macOS** — with GPU Metal shaders, `Canvas`, Swift Charts, multi-file protocols, inline AI chat cards, and host-controlled sandbox capabilities:
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="assets/showcase/metal-3d-worlds.png" alt="3D Metal Worlds running in DUIShowcase on macOS"><br>
+      <img src="assets/showcase/metal-3d-worlds.png" alt="3D Metal Worlds running in PaperPlaneShowcase on macOS"><br>
       <sub><b>3D Metal Worlds</b> — live GPU raymarched black hole via <code>MetalShaderView</code></sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/showcase/seven-speed-bike.png" alt="7-Speed Bike inline chat card in DUIShowcase on macOS"><br>
+      <img src="assets/showcase/seven-speed-bike.png" alt="7-Speed Bike inline chat card in PaperPlaneShowcase on macOS"><br>
       <sub><b>7-Speed Bike (Exploded View)</b> — interactive <code>Canvas</code> &amp; gear sim inline in a chat thread</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="assets/showcase/ai-chat-card.png" alt="AI Chat Inline Card in DUIShowcase on macOS"><br>
+      <img src="assets/showcase/ai-chat-card.png" alt="AI Chat Inline Card in PaperPlaneShowcase on macOS"><br>
       <sub><b>AI Chat Inline Card</b> — <code>HostData</code>, <code>Host</code> actions, Swift Charts &amp; <code>.inlineCard</code></sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/showcase/quant-workbench.png" alt="Quant Options Workbench in DUIShowcase on macOS"><br>
+      <img src="assets/showcase/quant-workbench.png" alt="Quant Options Workbench in PaperPlaneShowcase on macOS"><br>
       <sub><b>Quant Options Workbench</b> — 3-file Black-Scholes, Monte Carlo Charts &amp; Canvas scrubber</sub>
     </td>
   </tr>
@@ -66,34 +66,34 @@ All of the apps below are **plain SwiftUI source files interpreted live inside `
 </table>
 </details>
 
-### Launch the Showcase App (`DUIShowcase`)
+### Launch the Showcase App (`PaperPlaneShowcase`)
 
 Want to click through **27 live interpreted apps** — including **3D Metal Worlds** (raymarched black hole, 3D Mandelbulb, alpine ocean), **Metal Shader Studio**, **N-Body Orbit Sandbox**, **Graph & Pathfinding Studio**, **Quant Options Workbench**, **Intelligent UI (GPT-6)** demos, a live **Streaming Compiler** demo, inline AI chat cards, a **10,000-row lazy list**, and a live source editor with streaming replay?
 
 ```sh
 # macOS
-swift run DUIShowcase
+swift run PaperPlaneShowcase
 
 # iOS Simulator
 Scripts/run-showcase-ios.sh
 ```
 
-*(If you've built the local SwiftSyntax frameworks, prefix with `DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS=1`.)* See [Sources/DUIShowcase/DUIShowcase.md](Sources/DUIShowcase/DUIShowcase.md) for the full catalog.
+*(If you've built the local SwiftSyntax frameworks, prefix with `PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1`.)* See [Sources/PaperPlaneShowcase/PaperPlaneShowcase.md](Sources/PaperPlaneShowcase/PaperPlaneShowcase.md) for the full catalog.
 
-## What Dynamic-UI Supports
+## What Paper Plane Supports
 
 - **Real Swift & SwiftUI**: `@State`, `@Binding`, `@Observable`, `@Environment`, `@ViewBuilder`, generics, protocols, `ViewModifier`, `async`/`await`, `.task`, timers, Swift Charts, `Canvas`, `DragGesture`, `SpatialTapGesture`, `MetalShaderView`, and on-demand lazy 10,000-row lists.
 - **Fast, zero-compile execution**: compiles 500 lines to bytecode in **~3.2 ms** and builds a 2,048-button view tree in **~1.5 ms** on Apple Silicon ([Benchmarks](Benchmarks/Benchmarks.md)). Includes `StreamingCompiler` for progressive, declaration-by-declaration rendering as an LLM streams code.
 - **Sandboxed by default**: programs start with **zero** network, location, or host access. Hosts explicitly grant allowlisted `NetworkPolicy` domains, `LocationProvider`, `HostDataProvider`, and `HostProvider` actions. Execution runs under step, memory, task, timer, and presentation budgets, with contained navigation/sheets that cannot hijack your host window.
-- **Design-system packages (`.duipackage`)**: import your existing SwiftPM design system without compiling it — preserving `public`/`internal` visibility and reading `.xcstrings`, `.lproj`, color sets (sRGB & Display P3, light/dark), and 1x/2x/3x image sets via `bundle: .module`.
+- **Design-system packages (`.paperplane`)**: import your existing SwiftPM design system without compiling it — preserving `public`/`internal` visibility and reading `.xcstrings`, `.lproj`, color sets (sRGB & Display P3, light/dark), and 1x/2x/3x image sets via `bundle: .module`.
 - **Verified against `swiftc`**: a conformance suite compares interpreted programs pixel-for-pixel and interactively against real `swiftc` builds on macOS and iOS.
 
 ## Benchmarks
 
-Dynamic-UI stays within **~1.1–1.2×** of compiled SwiftUI (`swiftc -O`) on startup and memory footprint while starting **2–4× faster** and using **3–13× less memory** than `WKWebView` (React 18) on Apple Silicon:
+Paper Plane stays within **~1.1–1.2×** of compiled SwiftUI (`swiftc -O`) on startup and memory footprint while starting **2–4× faster** and using **3–13× less memory** than `WKWebView` (React 18) on Apple Silicon:
 
 <p align="center">
-  <img src="assets/benchmarks-comparison.png" alt="Dynamic-UI vs. Compiled SwiftUI, AppKit & Web benchmark comparison on Apple M1 Pro" width="100%">
+  <img src="assets/benchmarks-comparison.png" alt="Paper Plane vs. Compiled SwiftUI, AppKit & Web benchmark comparison on Apple M1 Pro" width="100%">
 </p>
 
 See [Benchmarks/Benchmarks.md](Benchmarks/Benchmarks.md) for full methodology, vanilla JS & Time Profiler breakdowns, and reproduction scripts (`Scripts/bench-suite.sh`, `Scripts/perf-baseline.sh`).
@@ -113,12 +113,12 @@ Each stage is a separate SwiftPM target with one-way dependencies. The VM and Sw
 
 ## Using the Interpreter
 
-Dynamic-UI ships two SwiftPM library products (both support **macOS 26+** and **iOS 26+**):
+Paper Plane ships two SwiftPM library products (both support **macOS 26+** and **iOS 26+**):
 
 | Product | Use it for | Main entry points |
 |---|---|---|
 | [**`Engine`**](Sources/Engine/Engine.md) | Headless Swift execution, validation, diagnostics, streaming compilation | `runProgram`, `compileProgram`, `StreamingCompiler` |
-| [**`DynamicUI`**](Sources/DynamicUI/DynamicUI.md) | Embedding live, interactive SwiftUI views in your app *(re-exports `Engine`)* | `compileProgram` → `ProgramSession` → `makeProgramModel()` → `ProgramView` |
+| [**`PaperPlane`**](Sources/PaperPlane/PaperPlane.md) | Embedding live, interactive SwiftUI views in your app *(re-exports `Engine`)* | `compileProgram` → `ProgramSession` → `makeProgramModel()` → `ProgramView` |
 
 ### 1. Add the SwiftPM Dependency
 
@@ -127,19 +127,19 @@ Requires **Xcode 27 (Swift 6.4)**. SwiftSyntax is the only dependency.
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/guseducampos/dynamic-ui.git", branch: "main"),
+    .package(url: "https://github.com/guseducampos/paper-plane.git", branch: "main"),
 ],
 targets: [
     .target(
         name: "MyApp",
         dependencies: [
-            .product(name: "DynamicUI", package: "dynamic-ui"), // or "Engine" for headless use
+            .product(name: "PaperPlane", package: "paper-plane"), // or "Engine" for headless use
         ]
     ),
 ]
 ```
 
-*(For a local checkout on disk, use `.package(name: "DynamicUI", path: "../dynamic-ui")` and `package: "DynamicUI"`.)*
+*(For a local checkout on disk, use `.package(name: "PaperPlane", path: "../paper-plane")` and `package: "PaperPlane"`.)*
 
 ### 2. Run Headless Swift (`Engine`)
 
@@ -165,12 +165,12 @@ case .rejected(let diagnostics):
 }
 ```
 
-### 3. Embed Live SwiftUI (`DynamicUI`)
+### 3. Embed Live SwiftUI (`PaperPlane`)
 
-A program rendered by `DynamicUI` defines `struct ContentView: View` (init with no arguments). Compile once, create a `ProgramSession` for the lifetime of the screen, call `makeProgramModel()` once, and render `ProgramView(model:)`:
+A program rendered by `PaperPlane` defines `struct ContentView: View` (init with no arguments). Compile once, create a `ProgramSession` for the lifetime of the screen, call `makeProgramModel()` once, and render `ProgramView(model:)`:
 
 ```swift
-import DynamicUI
+import PaperPlane
 import SwiftUI
 
 struct InterpretedCardHost: View {
@@ -269,11 +269,11 @@ swift run --package-path Integration/Standalone ViewHost
 
 Let generated programs `import MyDesignSystem` and use your team's real SwiftUI components, colors, images, and localized strings — without compiling the package at runtime.
 
-1. **Bundle your SwiftPM package** into a `.duipackage` folder:
+1. **Bundle your SwiftPM package** into a `.paperplane` folder:
    ```sh
-   swift run dui add --spm path/to/MyDesignSystem --output .
+   swift run paperplane add --spm path/to/MyDesignSystem --output .
    ```
-   `dui add` reads `Package.swift` via `swift package dump-package`, copies each library target's Swift sources and processed resources (`.xcassets`, `.xcstrings`, `.lproj`), and compile-checks the result before writing `MyDesignSystem.duipackage`.
+   `paperplane add` reads `Package.swift` via `swift package dump-package`, copies each library target's Swift sources and processed resources (`.xcassets`, `.xcstrings`, `.lproj`), and compile-checks the result before writing `MyDesignSystem.paperplane`.
 
 2. **Load it in your host app** (macOS & iOS):
    ```swift
@@ -283,34 +283,34 @@ Let generated programs `import MyDesignSystem` and use your team's real SwiftUI 
 
 3. **Or run it from the CLI**:
    ```sh
-   swift run dui run program.swift --package MyDesignSystem.duipackage
-   swift run dui render program.swift out.png --package MyDesignSystem.duipackage --live
+   swift run paperplane run program.swift --package MyDesignSystem.paperplane
+   swift run paperplane render program.swift out.png --package MyDesignSystem.paperplane --live
    ```
 
-## CLI (`dui`)
+## CLI (`paperplane`)
 
-The `dui` tool lets you validate, run, render, benchmark, and package programs from the terminal:
+The `paperplane` tool lets you validate, run, render, benchmark, and package programs from the terminal:
 
 ```sh
 # Validate a program (macOS or iOS target)
-swift run dui check Examples/timeline.swift
-swift run dui check Examples/ios/timeline.swift --platform ios
+swift run paperplane check Examples/timeline.swift
+swift run paperplane check Examples/ios/timeline.swift --platform ios
 
 # Run a program and print its stdout
-swift run dui run program.swift
+swift run paperplane run program.swift
 
 # Render a SwiftUI view to PNG
-swift run dui render Examples/timeline.swift .build/timeline.png --live
+swift run paperplane render Examples/timeline.swift .build/timeline.png --live
 
 # See structured diagnostics on unsupported Swift
-swift run dui check Conformance/Rejected/actor-declaration.swift
+swift run paperplane check Conformance/Rejected/actor-declaration.swift
 
 # Run release benchmarks
 swift build -c release
-.build/release/dui bench Benchmarks/compile-500-lines.swift
+.build/release/paperplane bench Benchmarks/compile-500-lines.swift
 ```
 
-See [Sources/dui/dui.md](Sources/dui/dui.md) for all flags (`--include`, `--module`, `--package`, `--location`, `--allow-host`, `--size`).
+See [Sources/PaperPlaneCLI/PaperPlaneCLI.md](Sources/PaperPlaneCLI/PaperPlaneCLI.md) for all flags (`--include`, `--module`, `--package`, `--location`, `--allow-host`, `--size`).
 
 ## Development & Testing
 
@@ -319,7 +319,7 @@ Check that Xcode 27 / Swift 6.4 is active (`swift --version`; if not, point `DEV
 - **Fast builds & `swift test`:** SwiftSyntax built from source in debug mode is unoptimized and will trip compile-time caps in `swift test`. Build the prebuilt xcframeworks once (~9 min), then set the env var:
   ```sh
   Scripts/build-swiftsyntax-frameworks.sh
-  export DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS=1
+  export PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1
   swift test
   ```
 - **Standalone consumer check** (verifies public API & zero-setup source build):
@@ -328,7 +328,7 @@ Check that Xcode 27 / Swift 6.4 is active (`swift --version`; if not, point `DEV
   ```
 - **iOS simulator checks:**
   ```sh
-  Scripts/run-ios.sh [--package MyDesignSystem.duipackage] path/to/program.swift
+  Scripts/run-ios.sh [--package MyDesignSystem.paperplane] path/to/program.swift
   Scripts/test-ios.sh accepted   # also: sample, extreme, bench, resources, compare
   ```
 
@@ -337,10 +337,10 @@ Check that Xcode 27 / Swift 6.4 is active (`swift --version`; if not, point `DEV
 | Guide | What's inside |
 |---|---|
 | [Docs/Architecture.md](Docs/Architecture.md) | 5-stage pipeline, bytecode VM, state identity, capabilities & safety |
-| [Sources/Engine/Engine.md](Sources/Engine/Engine.md) | Full `Engine` API, networking, capabilities, streaming & `.duipackage` |
-| [Sources/DynamicUI/DynamicUI.md](Sources/DynamicUI/DynamicUI.md) | Embedding `ProgramView`, session lifecycle & `ProgramChrome` |
-| [Sources/DUIShowcase/DUIShowcase.md](Sources/DUIShowcase/DUIShowcase.md) | 27-demo showcase app for macOS and iOS |
-| [Sources/dui/dui.md](Sources/dui/dui.md) | Complete CLI reference & `dui add --spm` rules |
+| [Sources/Engine/Engine.md](Sources/Engine/Engine.md) | Full `Engine` API, networking, capabilities, streaming & `.paperplane` |
+| [Sources/PaperPlane/PaperPlane.md](Sources/PaperPlane/PaperPlane.md) | Embedding `ProgramView`, session lifecycle & `ProgramChrome` |
+| [Sources/PaperPlaneShowcase/PaperPlaneShowcase.md](Sources/PaperPlaneShowcase/PaperPlaneShowcase.md) | 27-demo showcase app for macOS and iOS |
+| [Sources/PaperPlaneCLI/PaperPlaneCLI.md](Sources/PaperPlaneCLI/PaperPlaneCLI.md) | Complete CLI reference & `paperplane add --spm` rules |
 | [Examples/Examples.md](Examples/Examples.md) | Full example apps and screenshots |
 | [Benchmarks/Benchmarks.md](Benchmarks/Benchmarks.md) | Release benchmarks and Apple Silicon baselines |
 | [Docs/Pending.md](Docs/Pending.md) | Known gaps, rejected features, and open items |
@@ -348,7 +348,7 @@ Check that Xcode 27 / Swift 6.4 is active (`swift --version`; if not, point `DEV
 
 ## Known Limits & Pre-Release Status
 
-Dynamic-UI is pre-release (no tagged versions yet; APIs can change between commits). Every program the engine accepts compiles with `swiftc`, with a small set of explicitly documented state/timing differences in [AGENTS.md](AGENTS.md#state-and-rendering), [Conformance/KnownDivergences](Conformance/KnownDivergences), and [Docs/Pending.md](Docs/Pending.md).
+Paper Plane is pre-release (no tagged versions yet; APIs can change between commits). Every program the engine accepts compiles with `swiftc`, with a small set of explicitly documented state/timing differences in [AGENTS.md](AGENTS.md#state-and-rendering), [Conformance/KnownDivergences](Conformance/KnownDivergences), and [Docs/Pending.md](Docs/Pending.md).
 
 ## Issues & Contributions
 
@@ -356,4 +356,4 @@ Open an issue with the program source, platform, and expected behavior. Pull req
 
 ## License
 
-Dynamic-UI is available under the [Apache License 2.0](LICENSE).
+Paper Plane is available under the [Apache License 2.0](LICENSE).

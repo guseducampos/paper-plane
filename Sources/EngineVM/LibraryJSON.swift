@@ -7,7 +7,7 @@ private let hostBytesPerDecodedInputByte = 64
 private let decodeSetupSteps = 1_000
 private let decodedBytesPerStep = 256
 private let maximumInlineDecodedBytes = 256
-private let schemaKey = CodingUserInfoKey(rawValue: "dynamic-ui.decoding-schema")
+private let schemaKey = CodingUserInfoKey(rawValue: "paper-plane.decoding-schema")
 
 indirect enum DecodingShape: Sendable {
     case int

@@ -11,5 +11,5 @@ long testTypedChainLimit(void) {
 __attribute__((constructor)) static void liftTypedChainLimitForTests(void) {
     char limit[32];
     snprintf(limit, sizeof limit, "%ld", typedChainLimitForTests);
-    setenv("DUI_TYPED_CHAIN_LIMIT", limit, 0);
+    setenv("PAPER_PLANE_TYPED_CHAIN_LIMIT", limit, 0);
 }

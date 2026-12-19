@@ -93,7 +93,7 @@ func chainGrowth(count: Int, length: Int?) -> Int32 {
     perfStartApplication()
     let nodes = distinctChains(count, length: length, seed: 46).compactMap { chain in chainNode(chain).map { (chain, $0) } }
     guard nodes.count > 2 else {
-        printError("dui chains needs more than two programs that compile; \(nodes.count) of \(count) did")
+        printError("paperplane chains needs more than two programs that compile; \(nodes.count) of \(count) did")
         return 2
     }
     let host = ChainHost()

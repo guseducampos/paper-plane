@@ -81,7 +81,7 @@ private func dumpPackage(at root: URL) throws -> [String: Any] {
     process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
     process.arguments = ["swift", "package", "dump-package", "--package-path", root.path]
     let output = Pipe()
-    let errorFile = FileManager.default.temporaryDirectory.appending(path: "dui-add-\(UUID().uuidString).stderr")
+    let errorFile = FileManager.default.temporaryDirectory.appending(path: "paperplane-add-\(UUID().uuidString).stderr")
     FileManager.default.createFile(atPath: errorFile.path, contents: nil)
     defer { try? FileManager.default.removeItem(at: errorFile) }
     let errors = try FileHandle(forWritingTo: errorFile)
@@ -169,7 +169,7 @@ private func manifestTarget(_ target: [String: Any], named name: String, root: U
         throw PackageImportFailure(description: "\(name) has build settings, which change how Swift reads it and which the engine does not apply")
     }
     if let unknown = target.keys.sorted().first(where: { !knownTargetKeys.contains($0) && !(target[$0] is NSNull) }) {
-        throw PackageImportFailure(description: "\(name) uses the target setting \(unknown), which dui add does not read")
+        throw PackageImportFailure(description: "\(name) uses the target setting \(unknown), which paperplane add does not read")
     }
     let relativePath = target["path"] as? String ?? "\(sourceFolder)/\(name)"
     let directory = root.appending(path: relativePath, directoryHint: .isDirectory).standardizedFileURL
@@ -256,7 +256,7 @@ private func isAutomaticResource(_ relative: String) -> Bool {
 private func requireReplaceable(_ destination: URL) throws {
     guard FileManager.default.fileExists(atPath: destination.path) else { return }
     guard FileManager.default.fileExists(atPath: destination.appending(path: DesignSystemPackage.manifestName).path) else {
-        throw PackageImportFailure(description: "\(destination.path) exists and is not a package dui wrote; move it away first")
+        throw PackageImportFailure(description: "\(destination.path) exists and is not a package paperplane wrote; move it away first")
     }
 }
 

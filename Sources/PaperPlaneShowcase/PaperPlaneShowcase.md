@@ -1,6 +1,6 @@
-# DUIShowcase
+# PaperPlaneShowcase
 
-A native SwiftUI showcase app for macOS and iOS (iPhone simulator) that demonstrates what the Dynamic UI interpreter can build and how untrusted, interpreted SwiftUI programs fit naturally inside a host app.
+A native SwiftUI showcase app for macOS and iOS (iPhone simulator) that demonstrates what the Paper Plane interpreter can build and how untrusted, interpreted SwiftUI programs fit naturally inside a host app.
 
 ```mermaid
 flowchart LR
@@ -10,7 +10,7 @@ flowchart LR
     view --> inspector["Inspector<br/>Source editor, Host events, Metrics"]
 ```
 
-The showcase consumes the [DynamicUI library](../DynamicUI/DynamicUI.md) through the same `makeProgramModel()` entry point as an independent host. The demo catalog, editor, grants and metrics live in the app. Neither library depends on them.
+The showcase consumes the [PaperPlane library](../PaperPlane/PaperPlane.md) through the same `makeProgramModel()` entry point as an independent host. The demo catalog, editor, grants and metrics live in the app. Neither library depends on them.
 
 ## Capabilities demonstrated
 
@@ -20,7 +20,7 @@ The showcase consumes the [DynamicUI library](../DynamicUI/DynamicUI.md) through
 ## Running
 
 ```bash
-swift run DUIShowcase
+swift run PaperPlaneShowcase
 Scripts/run-showcase-ios.sh
 ```
 

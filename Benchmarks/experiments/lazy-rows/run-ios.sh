@@ -7,7 +7,7 @@ if [ $# -lt 1 ]; then
     exit 2
 fi
 
-readonly SEMANTICS_BUNDLE_ID=org.dynamicui.lazyrows
+readonly SEMANTICS_BUNDLE_ID=org.paperplane.lazyrows
 readonly SOURCE="$REPO_ROOT/Benchmarks/experiments/lazy-rows/semantics-ios.swift"
 readonly WORK="$IOS_SCRATCH/lazy-rows"
 readonly SEMANTICS_APP="$WORK/LazyRows.app"
@@ -25,7 +25,7 @@ build_semantics_app() {
         -target "arm64-apple-ios$(minimum_ios)-simulator" -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
         "$SOURCE" -o "$SEMANTICS_APP/LazyRows" >&2
     write_info_plist "$SEMANTICS_APP/Info.plist"
-    sed -i '' -e "s/<string>DUIHost<\/string>/<string>LazyRows<\/string>/g" -e "s/$BUNDLE_ID/$SEMANTICS_BUNDLE_ID/" "$SEMANTICS_APP/Info.plist"
+    sed -i '' -e "s/<string>PaperPlaneHost<\/string>/<string>LazyRows<\/string>/g" -e "s/$BUNDLE_ID/$SEMANTICS_BUNDLE_ID/" "$SEMANTICS_APP/Info.plist"
     codesign --force --sign - "$SEMANTICS_APP" >/dev/null 2>&1
     echo "$key" > "$WORK/key"
 }

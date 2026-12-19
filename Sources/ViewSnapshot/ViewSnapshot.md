@@ -1,6 +1,6 @@
 # ViewSnapshot
 
-Renders any SwiftUI view to a PNG, for tests and `dui render`. It uses AppKit, so it stays out of the engine targets. See the [architecture overview](../../Docs/Architecture.md).
+Renders any SwiftUI view to a PNG, for tests and `paperplane render`. It uses AppKit, so it stays out of the engine targets. See the [architecture overview](../../Docs/Architecture.md).
 
 ## What it builds
 

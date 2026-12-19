@@ -4,13 +4,13 @@ set -euo pipefail
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 readonly REPO_ROOT
 source "$REPO_ROOT/Scripts/swiftsyntax-mode.sh" "$REPO_ROOT"
-readonly BUNDLE_ID=org.dynamicui.host
+readonly BUNDLE_ID=org.paperplane.host
 readonly IOS_SCRATCH="$REPO_ROOT/.build/ios"
-readonly IOS_CONFIGURATION=${DUI_IOS_CONFIGURATION:-release}
-readonly IOS_DEVICE_NAME=${DUI_IOS_DEVICE:-iPhone 17}
-readonly IOS_RUNTIME=${DUI_IOS_RUNTIME:-iOS 27.2}
+readonly IOS_CONFIGURATION=${PAPER_PLANE_IOS_CONFIGURATION:-release}
+readonly IOS_DEVICE_NAME=${PAPER_PLANE_IOS_DEVICE:-iPhone 17}
+readonly IOS_RUNTIME=${PAPER_PLANE_IOS_RUNTIME:-iOS 27.2}
 readonly SIMCTL_DEADLINE=120
-APP="$IOS_SCRATCH/DUIHost.app"
+APP="$IOS_SCRATCH/PaperPlaneHost.app"
 DEVICE=""
 BOOTED_BY_US=0
 
@@ -44,16 +44,16 @@ build_host() {
     local sdk
     sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
     deadline 900 swift build --package-path "$REPO_ROOT" --scratch-path "$IOS_SCRATCH" -c "$IOS_CONFIGURATION" \
-        --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --product DUIHost \
+        --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --product PaperPlaneHost \
         -Xlinker -platform_version -Xlinker ios-simulator -Xlinker "$(minimum_ios)" -Xlinker "$(simulator_sdk_version)" >&2
     local products
     products=$(swift build --package-path "$REPO_ROOT" --scratch-path "$IOS_SCRATCH" -c "$IOS_CONFIGURATION" \
         --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --show-bin-path)
     rm -rf "$APP"
     mkdir -p "$APP"
-    cp "$products/DUIHost" "$APP/DUIHost"
-    if [ "$(recorded_sdk_version "$APP/DUIHost")" != "$(simulator_sdk_version)" ]; then
-        echo "DUIHost records SDK $(recorded_sdk_version "$APP/DUIHost") instead of $(simulator_sdk_version), so SwiftUI would give it an older system's behavior than a swiftc build" >&2
+    cp "$products/PaperPlaneHost" "$APP/PaperPlaneHost"
+    if [ "$(recorded_sdk_version "$APP/PaperPlaneHost")" != "$(simulator_sdk_version)" ]; then
+        echo "PaperPlaneHost records SDK $(recorded_sdk_version "$APP/PaperPlaneHost") instead of $(simulator_sdk_version), so SwiftUI would give it an older system's behavior than a swiftc build" >&2
         return 1
     fi
     write_info_plist "$APP/Info.plist"
@@ -66,9 +66,9 @@ write_info_plist() {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleExecutable</key><string>DUIHost</string>
+    <key>CFBundleExecutable</key><string>PaperPlaneHost</string>
     <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
-    <key>CFBundleName</key><string>DUIHost</string>
+    <key>CFBundleName</key><string>PaperPlaneHost</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleVersion</key><string>1</string>
@@ -98,8 +98,8 @@ find_device() {
 
 boot_device() {
     if simctl list devices booted | grep -q "$DEVICE"; then
-        if [ "${DUI_IOS_ALONGSIDE:-0}" = 1 ]; then
-            echo "$IOS_DEVICE_NAME is already booted by someone else; DUI_IOS_ALONGSIDE=1 only boots it beside another simulator and never reuses it" >&2
+        if [ "${PAPER_PLANE_IOS_ALONGSIDE:-0}" = 1 ]; then
+            echo "$IOS_DEVICE_NAME is already booted by someone else; PAPER_PLANE_IOS_ALONGSIDE=1 only boots it beside another simulator and never reuses it" >&2
             return 1
         fi
         return
@@ -107,8 +107,8 @@ boot_device() {
     local other
     other=$(simctl list devices booted | grep -cE '\([0-9A-F-]{36}\) \(Booted\)' || true)
     if [ "$other" -gt 0 ]; then
-        if [ "${DUI_IOS_ALONGSIDE:-0}" != 1 ]; then
-            echo "another simulator is booted; shut it down first, or set DUI_IOS_ALONGSIDE=1 to boot $IOS_DEVICE_NAME beside it" >&2
+        if [ "${PAPER_PLANE_IOS_ALONGSIDE:-0}" != 1 ]; then
+            echo "another simulator is booted; shut it down first, or set PAPER_PLANE_IOS_ALONGSIDE=1 to boot $IOS_DEVICE_NAME beside it" >&2
             return 1
         fi
         require_memory_for_second_simulator
@@ -147,7 +147,7 @@ container() {
 
 launch_host() {
     local mode=$1 program=$2 results=$3
-    SIMCTL_CHILD_DUI_MODE="$mode" SIMCTL_CHILD_DUI_PROGRAM="$program" SIMCTL_CHILD_DUI_RESULTS="$results" \
+    SIMCTL_CHILD_PAPER_PLANE_MODE="$mode" SIMCTL_CHILD_PAPER_PLANE_PROGRAM="$program" SIMCTL_CHILD_PAPER_PLANE_RESULTS="$results" \
         simctl launch --terminate-running-process "$DEVICE" "$BUNDLE_ID" >/dev/null
 }
 

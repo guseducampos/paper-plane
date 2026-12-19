@@ -323,7 +323,7 @@ struct MultiFileTests {
             return
         }
 
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("dui-multifile-\(UUID().uuidString)")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("paperplane-multifile-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let libURL = directory.appendingPathComponent(lib.name)

@@ -4442,7 +4442,7 @@ func aComputedRotationAxisNumberBeyondTheLimitTraps(number: String) throws {
 }
 
 private let engineTargets = [
-    "DynamicUI", "Engine", "EngineSwiftUI", "EngineVM", "EngineResolve", "EngineCompile", "EngineBytecode", "EngineIR", "EngineParse", "EngineDiagnostics",
+    "PaperPlane", "Engine", "EngineSwiftUI", "EngineVM", "EngineResolve", "EngineCompile", "EngineBytecode", "EngineIR", "EngineParse", "EngineDiagnostics",
 ]
 
 private let foundationTypesWithTheNSPrefix: Set<String> = ["NSString", "NSNumber", "NSAttributedString", "NSObject", "NSLock", "NSError", "NSLocalizedDescriptionKey", "NSCocoaErrorDomain", "NSURLAuthenticationMethodServerTrust", "NSURLAuthenticationMethodHTTPBasic", "NSURLAuthenticationMethodHTTPDigest", "NSURLAuthenticationMethodDefault"]
@@ -4471,10 +4471,10 @@ private func appKitUses(in line: Substring) -> [String] {
 }
 
 @Test func engineTargetsDoNotImportHostsOrTestTools() throws {
-    let hostImport = try Regex(#"(?m)^[^\n/]*\bimport\s+(?:(?:class|struct|enum|func|let|var|protocol|typealias)\s+)?(DUIShowcase|DUIHost|dui|EngineHarness|ViewSnapshot|IOSDriver)(?=[\s.;/]|$)"#)
+    let hostImport = try Regex(#"(?m)^[^\n/]*\bimport\s+(?:(?:class|struct|enum|func|let|var|protocol|typealias)\s+)?(PaperPlaneShowcase|PaperPlaneHost|paperplane|EngineHarness|ViewSnapshot|IOSDriver)(?=[\s.;/]|$)"#)
     #expect("import EngineHarness".contains(hostImport))
     #expect("@_exported import struct ViewSnapshot.LiveSnapshot".contains(hostImport))
-    #expect(!"import DynamicUI".contains(hostImport))
+    #expect(!"import PaperPlane".contains(hostImport))
     for target in engineTargets {
         let directory = repositoryRoot.appending(path: "Sources/\(target)")
         let files = try FileManager.default.subpathsOfDirectory(atPath: directory.path).filter { $0.hasSuffix(".swift") }

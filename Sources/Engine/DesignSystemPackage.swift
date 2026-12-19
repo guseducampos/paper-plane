@@ -28,7 +28,7 @@ public struct DesignSystemPackageManifest: Codable, Sendable, Equatable {
 }
 
 public struct DesignSystemPackage: Sendable {
-    public static let fileExtension = "duipackage"
+    public static let fileExtension = "paperplane"
     public static let manifestName = "package.json"
     public static let maximumFiles = 448
     public static let maximumSourceBytes = 768 << 10

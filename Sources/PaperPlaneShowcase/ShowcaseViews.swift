@@ -1,4 +1,4 @@
-import DynamicUI
+import PaperPlane
 import SwiftUI
 
 struct ShowcaseDetailStage: View {
@@ -190,7 +190,7 @@ struct ShowcaseDetailStage: View {
                         .background(Color.accentColor.gradient, in: Circle())
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Dynamic UI Assistant • Live Interpreted Card")
+                        Text("Paper Plane Assistant • Live Interpreted Card")
                             .font(.caption)
                             .foregroundStyle(.secondary)
 

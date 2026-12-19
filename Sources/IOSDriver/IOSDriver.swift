@@ -169,9 +169,9 @@ public final class IOSDriver {
 
     public static func fromEnvironment(isBusy: @escaping @MainActor () -> Bool = { false }) -> IOSDriver? {
         let environment = ProcessInfo.processInfo.environment
-        guard let stepsText = environment["DUI_STEPS"], let steps = IOSStep.decodeList(stepsText) else { return nil }
+        guard let stepsText = environment["PAPER_PLANE_STEPS"], let steps = IOSStep.decodeList(stepsText) else { return nil }
         let documents = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Documents")
-        let results = documents.appending(path: environment["DUI_RESULTS"] ?? "results")
+        let results = documents.appending(path: environment["PAPER_PLANE_RESULTS"] ?? "results")
         return IOSDriver(results: results, steps: steps, isBusy: isBusy)
     }
 

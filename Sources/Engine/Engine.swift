@@ -164,7 +164,7 @@ private final class CompilationPool: @unchecked Sendable {
             self.lock.unlock()
             self.processJobs()
         }
-        thread.name = "DynamicUI.CompilationWorker"
+        thread.name = "PaperPlane.CompilationWorker"
         thread.stackSize = compilationStackBytes
         thread.qualityOfService = .userInitiated
         thread.start()

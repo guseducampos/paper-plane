@@ -12,7 +12,7 @@ private let namedRoots = ["Sources", "Tests", "Scripts", "Conformance", "Docs", 
 private let foldersOfFetchedOrBuiltFiles: Set<String> = [".build", "vendor"]
 private let pathsMadeByScripts: Set<String> = ["Benchmarks/web/vendor"]
 private let commandsThatBuildThisPackage = ["swift build", "swift run", "swift test"]
-private let waysAScriptChoosesItsSwiftSyntaxMode = ["swiftsyntax-mode.sh", "ios-common.sh", "unset DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS"]
+private let waysAScriptChoosesItsSwiftSyntaxMode = ["swiftsyntax-mode.sh", "ios-common.sh", "unset PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS"]
 private let scriptsThatNeverBuildThisPackage: Set<String> = ["build-swiftsyntax-frameworks.sh", "bench-suite.sh"]
 private let pathCharacters = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./+-")
 private let wrappingPunctuation = Set("\"'(),;")
@@ -169,15 +169,15 @@ private func scriptsThatBuildWithoutChoosingASwiftSyntaxMode(_ scripts: [String:
 @Test func theDocumentScannerReadsLinksPathsAndHeadings() {
     let parsed = MarkdownDocument("""
         # Check a `change`
-        See [the map](Docs/Map.md#use-it "Map"), [`dui`](Sources/dui/dui.md) and [the site](https://example.com/a).
+        See [the map](Docs/Map.md#use-it "Map"), [`paperplane`](Sources/PaperPlaneCLI/PaperPlaneCLI.md) and [the site](https://example.com/a).
         Run `Scripts/run.sh Examples/one.swift` or read `Sources/Engine/Run.swift:12:4`, never `Sources/<target>/<target>.md`.
         ```sh
-        swift run dui check Conformance/Rejected/actor.swift
+        swift run paperplane check Conformance/Rejected/actor.swift
         [not a link](Docs/Ignored.md)
         ```
         """)
     #expect(parsed.headings == ["check-a-change"])
-    #expect(parsed.linkTargets == ["Docs/Map.md#use-it", "Sources/dui/dui.md"])
+    #expect(parsed.linkTargets == ["Docs/Map.md#use-it", "Sources/PaperPlaneCLI/PaperPlaneCLI.md"])
     #expect(parsed.namedPaths == ["Scripts/run.sh", "Examples/one.swift", "Sources/Engine/Run.swift", "Conformance/Rejected/actor.swift"])
 }
 
@@ -252,7 +252,7 @@ private func scriptsThatBuildWithoutChoosingASwiftSyntaxMode(_ scripts: [String:
         "plain.sh": "cd repo\nswift build -c release",
         "helper.sh": "source Scripts/swiftsyntax-mode.sh \"$PWD\"\nswift test",
         "simulator.sh": "source \"$(dirname \"$0\")/ios-common.sh\"\nswift build",
-        "consumer.sh": "unset DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS\nswift run Headless",
+        "consumer.sh": "unset PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS\nswift run Headless",
         "quiet.sh": "echo done",
         "bench-suite.sh": "echo 'Build with swift build -c release'",
     ])

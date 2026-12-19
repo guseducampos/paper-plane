@@ -1,10 +1,10 @@
 # Architecture
 
-Dynamic UI runs agent-written Swift inside a host app with no compile step. Source moves through five stages. The bridge stage renders real SwiftUI, and most of it is generated from Apple's interface files.
+Paper Plane runs agent-written Swift inside a host app with no compile step. Source moves through five stages. The bridge stage renders real SwiftUI, and most of it is generated from Apple's interface files.
 
 ## Library boundary
 
-[Engine](../Sources/Engine/Engine.md) runs programs without a UI. [DynamicUI](../Sources/DynamicUI/DynamicUI.md) exports that API and the SwiftUI bridge, and connects a session to a live model. Neither library needs an executable, test harness or snapshot target. The [standalone Swift package](../Integration/Standalone/Package.swift) exercises both products from outside the root package. The showcase is one example of a host.
+[Engine](../Sources/Engine/Engine.md) runs programs without a UI. [PaperPlane](../Sources/PaperPlane/PaperPlane.md) exports that API and the SwiftUI bridge, and connects a session to a live model. Neither library needs an executable, test harness or snapshot target. The [standalone Swift package](../Integration/Standalone/Package.swift) exercises both products from outside the root package. The showcase is one example of a host.
 
 ## Pipeline
 
@@ -30,12 +30,12 @@ Arrows point from a target to what it depends on, as declared in `Package.swift`
 
 ```mermaid
 flowchart TD
-    dui["dui"] --> engine["Engine"]
-    dui --> bridge["EngineSwiftUI"]
-    dui --> snapshot["ViewSnapshot"]
-    dui --> harness["EngineHarness"]
-    showcase["DUIShowcase"] --> library["DynamicUI"]
-    host["DUIHost"] --> library
+    paperplane["paperplane"] --> engine["Engine"]
+    paperplane --> bridge["EngineSwiftUI"]
+    paperplane --> snapshot["ViewSnapshot"]
+    paperplane --> harness["EngineHarness"]
+    showcase["PaperPlaneShowcase"] --> library["PaperPlane"]
+    host["PaperPlaneHost"] --> library
     host --> driver["IOSDriver"]
     library --> engine
     library --> bridge
@@ -75,18 +75,18 @@ flowchart TD
 | `EngineCompile` | `Program` bytecode from the typed tree | [README](../Sources/EngineCompile/EngineCompile.md) |
 | `EngineVM` | `Machine`, which runs a `Program` | [README](../Sources/EngineVM/EngineVM.md) |
 | `Engine` | Public API over all stages (single-file, multi-file, and `StreamingCompiler`), the network policy and transport, the capability grants and providers, and the image loads behind `AsyncImage` | [README](../Sources/Engine/Engine.md) |
-| `DynamicUI` | Public SwiftUI library and session-to-model setup | [README](../Sources/DynamicUI/DynamicUI.md) |
+| `PaperPlane` | Public SwiftUI library and session-to-model setup | [README](../Sources/PaperPlane/PaperPlane.md) |
 | `EngineSwiftUI` | `InterpretedView`, which turns a `ViewNode` into SwiftUI | [README](../Sources/EngineSwiftUI/EngineSwiftUI.md) |
 | `Capabilities` | The stub module programs import for host capabilities, real Swift that `swiftc` builds link; the engine never runs it | [README](../Sources/Capabilities/Capabilities.md) |
-| `ViewSnapshot` | PNGs of SwiftUI views for tests and `dui render` | [README](../Sources/ViewSnapshot/ViewSnapshot.md) |
-| `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests, `dui bench`, `dui time` and `dui perf` | [README](../Sources/EngineHarness/EngineHarness.md) |
+| `ViewSnapshot` | PNGs of SwiftUI views for tests and `paperplane render` | [README](../Sources/ViewSnapshot/ViewSnapshot.md) |
+| `EngineHarness` | `LiveProgram`, which shows a running program in a live window and times real interactions, for tests, `paperplane bench`, `paperplane time` and `paperplane perf` | [README](../Sources/EngineHarness/EngineHarness.md) |
 | `BindingGenerator` | Reads `.swiftinterface` files and writes the API table and bridge | [README](../Sources/BindingGenerator/BindingGenerator.md) |
 | `bindgen` | The command that regenerates the bindings | [README](../Sources/bindgen/bindgen.md) |
-| `DUIHost` | A minimal SwiftUI app that runs programs in the iOS simulator for `Scripts/run-ios.sh` and `Scripts/test-ios.sh` | [README](../Sources/DUIHost/DUIHost.md) |
-| `DUIShowcase` | Example macOS and iOS app with sidebar demos of macOS host fit, capabilities, Canvas, Charts, multi-file libraries, streaming, and `Examples/` | [README](../Sources/DUIShowcase/DUIShowcase.md) |
-| `IOSDriver` | Finds controls through the accessibility tree and presses and types into them, inside `DUIHost` and inside `swiftc` builds of the same program, so `Scripts/test-ios.sh compare` compares the two in the simulator | [README](../Sources/IOSDriver/IOSDriver.md) |
+| `PaperPlaneHost` | A minimal SwiftUI app that runs programs in the iOS simulator for `Scripts/run-ios.sh` and `Scripts/test-ios.sh` | [README](../Sources/PaperPlaneHost/PaperPlaneHost.md) |
+| `PaperPlaneShowcase` | Example macOS and iOS app with sidebar demos of macOS host fit, capabilities, Canvas, Charts, multi-file libraries, streaming, and `Examples/` | [README](../Sources/PaperPlaneShowcase/PaperPlaneShowcase.md) |
+| `IOSDriver` | Finds controls through the accessibility tree and presses and types into them, inside `PaperPlaneHost` and inside `swiftc` builds of the same program, so `Scripts/test-ios.sh compare` compares the two in the simulator | [README](../Sources/IOSDriver/IOSDriver.md) |
 | `TestBootstrap` | A C target linked into the test targets whose load-time constructor lifts the typed chain budget before any test draws | [README](../Tests/TestBootstrap/TestBootstrap.md) |
-| `dui` | Command-line tool: `run`, `check`, `bench`, `render`, `time` (with `--include` for multi-file programs, `--module` for modules a program imports and `--package` for design-system packages), and `add --spm`, which writes a `.duipackage` from a SwiftPM package | [README](../Sources/dui/dui.md) |
+| `paperplane` | Command-line tool: `run`, `check`, `bench`, `render`, `time` (with `--include` for multi-file programs, `--module` for modules a program imports and `--package` for design-system packages), and `add --spm`, which writes a `.paperplane` from a SwiftPM package | [README](../Sources/PaperPlaneCLI/PaperPlaneCLI.md) |
 | `BindingGeneratorTests` | Generator rules, and drift from the SDK | [README](../Tests/BindingGeneratorTests/BindingGeneratorTests.md) |
 | `EngineTests` | Heap, resume, limit and hostile-input tests | [README](../Tests/EngineTests/EngineTests.md) |
 | `ConformanceTests` | Differential tests against `swiftc` | [README](../Tests/ConformanceTests/ConformanceTests.md) |
@@ -106,17 +106,17 @@ flowchart LR
     bridge --> swiftui["Real SwiftUI"]
 ```
 
-The bridge draws each `ViewNode` slot, a `NodeView`, as one SwiftUI value erased once at its root. `build(node, tokens, sink)`, hand-written in `ViewSinks.swift`, asks the generated `chainStep` what the node is: a view or container goes to the generated `buildLeaf`, which hands its typed value to the sink, and a modifier recurses into its receiver with a `ModifierSink` that applies the modifier, through the generated `applyModifier`, to whatever typed value comes back, so `Text("a").padding().opacity(0.5)` reaches SwiftUI as `ModifiedContent<ModifiedContent<Text, _PaddingLayout>, _OpacityEffect>` inside one `AnyView`. A chain is cut by an erased slot every 16 modifiers. A modifier with a view-valued argument, such as `overlay(_:)` or `background(_:)`, stays erased, drawn by the generated `erasedModifier` with each argument in its own slot, so nested arguments keep a small stack. Each distinct chain makes the runtime instantiate metadata it never frees, so `TypedChainBudget` charges every new chain for its modifier levels and draws chains past its budget erased; the generated `typeVariant` adds the style or shape a modifier switches on to the chain's signature. Since round 48 the default shape, `BridgeShape.typedChildren`, builds the up to 10 children of a container with one view builder typed in place, as nested `TupleView`s inside the container's own type, within regions of at most 16 nodes and 4 levels that the typed chain budget admits per shape signature; conditionals, `ForEach` rows, larger groups, special views and view-valued arguments stay erased `NodeView` slots, and a region the budget refuses is built in the round 46 shape, `BridgeShape.typed`, where children of a generated container are a fixed group of up to 10 `NodeView`s, each still erased and `Equatable`, and an indexed `ForEach` above 10. `DUI_TYPED_SLOTS=1` selects the round 46 shape for a process, and `BridgeShape.erased`, which `DUI_ERASED_BRIDGE=1` selects, keeps the earlier shape, where every node and every modifier is its own `AnyView` and children always sit in the indexed `ForEach`, for comparison and as a fallback.
+The bridge draws each `ViewNode` slot, a `NodeView`, as one SwiftUI value erased once at its root. `build(node, tokens, sink)`, hand-written in `ViewSinks.swift`, asks the generated `chainStep` what the node is: a view or container goes to the generated `buildLeaf`, which hands its typed value to the sink, and a modifier recurses into its receiver with a `ModifierSink` that applies the modifier, through the generated `applyModifier`, to whatever typed value comes back, so `Text("a").padding().opacity(0.5)` reaches SwiftUI as `ModifiedContent<ModifiedContent<Text, _PaddingLayout>, _OpacityEffect>` inside one `AnyView`. A chain is cut by an erased slot every 16 modifiers. A modifier with a view-valued argument, such as `overlay(_:)` or `background(_:)`, stays erased, drawn by the generated `erasedModifier` with each argument in its own slot, so nested arguments keep a small stack. Each distinct chain makes the runtime instantiate metadata it never frees, so `TypedChainBudget` charges every new chain for its modifier levels and draws chains past its budget erased; the generated `typeVariant` adds the style or shape a modifier switches on to the chain's signature. Since round 48 the default shape, `BridgeShape.typedChildren`, builds the up to 10 children of a container with one view builder typed in place, as nested `TupleView`s inside the container's own type, within regions of at most 16 nodes and 4 levels that the typed chain budget admits per shape signature; conditionals, `ForEach` rows, larger groups, special views and view-valued arguments stay erased `NodeView` slots, and a region the budget refuses is built in the round 46 shape, `BridgeShape.typed`, where children of a generated container are a fixed group of up to 10 `NodeView`s, each still erased and `Equatable`, and an indexed `ForEach` above 10. `PAPER_PLANE_TYPED_SLOTS=1` selects the round 46 shape for a process, and `BridgeShape.erased`, which `PAPER_PLANE_ERASED_BRIDGE=1` selects, keeps the earlier shape, where every node and every modifier is its own `AnyView` and children always sit in the indexed `ForEach`, for comparison and as a fallback.
 
 ## Capabilities
 
 A capability is how a program reaches something outside itself that the host owns, such as the user's location (`Location`), host-injected keyed data (`HostData`), or host actions (`Host`). Each one follows the same shape, set by `Location` in round 45, so a new capability copies it rather than inventing another:
 
-1. **Stub module.** Its public surface goes in `Sources/Capabilities`, the one module every capability shares, so a program writes `import Capabilities` once. The surface is narrow, async and throwing where the host may refuse or wait, with struct initializers left internal so a program cannot make up a result. The stub's implementation answers from fixtures in environment variables (`DUI_LOCATION_FIXTURE`, `DUI_HOST_DATA_FIXTURE`, `DUI_HOST_FIXTURE`), and is what a `swiftc` build of a program runs. It suspends once before answering, as a real provider does and as the engine always does, so tasks interleave the same way in both builds, and its fixture parsers and the engine's fixed providers are held to the same table of good and malformed fixtures by tests.
+1. **Stub module.** Its public surface goes in `Sources/Capabilities`, the one module every capability shares, so a program writes `import Capabilities` once. The surface is narrow, async and throwing where the host may refuse or wait, with struct initializers left internal so a program cannot make up a result. The stub's implementation answers from fixtures in environment variables (`PAPER_PLANE_LOCATION_FIXTURE`, `PAPER_PLANE_HOST_DATA_FIXTURE`, `PAPER_PLANE_HOST_FIXTURE`), and is what a `swiftc` build of a program runs. It suspends once before answering, as a real provider does and as the engine always does, so tasks interleave the same way in both builds, and its fixture parsers and the engine's fixed providers are held to the same table of good and malformed fixtures by tests.
 2. **Resolver table.** `EngineResolve/ResolveCapabilities.swift` declares the same surface as data, builds the engine's types from it, and lowers each call to a library start, a suspension and a library finish, like a network request. `capabilityInterfaceMatchesTheStub` parses the stub's public declarations with SwiftSyntax and fails when they differ from the table, including each error's English description. The capability's names exist only with `import Capabilities`, a program type of the same name shadows them, and the module-qualified spelling, the frameworks behind the capability (`CoreLocation`, `MapKit`) and every member the table lacks are rejected with a diagnostic naming the supported call.
 3. **Provider and grant.** The host implements a provider protocol (`LocationProvider`, `HostDataProvider`, or `HostProvider`) with its async method(s) and an optional `answerAvailableAtOnce()`, which defaults to `nil` and which a fixture provider implements to answer on the main actor without waiting, and passes it with a grant in `CapabilityAccess` to `ProgramSession(capabilities:)` or `execute(capabilities:)`. The default grants nothing. An answer given at once, and a refusal, are stored at the call and resume the task after one turn of the session's clock, and a cancel that lands during that turn wins, because the stub yields, then checks for cancellation, then answers; an answer the provider returns later, from off the main actor, counts as arrived once stored and wins over a cancel handled after it. Otherwise the session asks the provider off the main actor, at most `maximumConcurrentRequests` at once and `maximumRequestsPerMinute` a minute per session, with a timeout on the session's clock, and delivers the answer as a `resumeTask` event, so the result reaches program state inside a batch. Engine targets never link the system framework: a test fails on a `CoreLocation` or `MapKit` import or a `CL` or `MK` type in them, as one does for AppKit.
 4. **Refusal record.** Without a grant or a provider, or past a limit (including payload size limits for `HostData` and `Host`), the program gets the capability's own failure (`Location.Failure`, `HostData.Failure`, or `Host.Failure`), and the host gets a typed `CapabilityRefusal` through `capabilityRefused` and `capabilityRefusals`, so it can show its own prompt and decide whether to grant and retry. Errors a provider throws reach the program only as those fixed failures, so nothing about the host leaks through error text.
-5. **Harness fixture.** `Conformance/capability-fixtures.json` maps a conformance program to its fixture. The harness builds the stub once into a static library, links it only into programs that import it, sets the fixture in the `swiftc` build's environment and grants the engine a `FixedLocationProvider` with the same fixture; a program not listed is denied in both. Every program a capability accepts is compared that way, and the iOS `accepted` slice passes the same fixtures to `dui run` and `DUIHost`.
+5. **Harness fixture.** `Conformance/capability-fixtures.json` maps a conformance program to its fixture. The harness builds the stub once into a static library, links it only into programs that import it, sets the fixture in the `swiftc` build's environment and grants the engine a `FixedLocationProvider` with the same fixture; a program not listed is denied in both. Every program a capability accepts is compared that way, and the iOS `accepted` slice passes the same fixtures to `paperplane run` and `PaperPlaneHost`.
 
 Before granting a program both location and network, a host must decide that the user agrees to the program's allowed hosts learning where they are, because the engine cannot stop a granted program from sending a fix to a host its network grant allows. What the engine guarantees is that no location reaches a program without a grant, that grants and limits are per session, that the timestamp is the provider's, and that a host can coarsen what the program sees in its provider, as `CoarseLocationProvider` rounds the coordinate and raises the accuracy.
 
@@ -126,8 +126,8 @@ A host's own components, colors, images and strings come as a design-system pack
 
 ```mermaid
 flowchart LR
-    spm["SwiftPM package"] --> add["dui add --spm<br/>dump-package, copy, check"]
-    add --> folder["Name.duipackage<br/>package.json, Modules/Name/Sources, Resources"]
+    spm["SwiftPM package"] --> add["paperplane add --spm<br/>dump-package, copy, check"]
+    add --> folder["Name.paperplane<br/>package.json, Modules/Name/Sources, Resources"]
     folder --> load["DesignSystemPackage(contentsOf:)<br/>loadModuleResources"]
     load --> compile["compileProgram(files:packages:)<br/>modules the program imports"]
     compile --> session["ProgramSession, ProgramModel<br/>PackageResourceSet to the bridge"]
@@ -137,7 +137,7 @@ Each library target becomes a module (`SourceFile.module`): the program sees onl
 
 ## SwiftSyntax frameworks
 
-SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds it once into static XCFrameworks under the gitignored `Vendor/SwiftSyntax/<version>`, with a macOS, an iOS simulator and an iOS device slice. `Package.swift` consumes them as binary targets when `DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS` is set. Without it the package uses the pinned source package, which is what a clone and a package that depends on this one get.
+SwiftSyntax compiles slowly, so `Scripts/build-swiftsyntax-frameworks.sh` builds it once into static XCFrameworks under the gitignored `Vendor/SwiftSyntax/<version>`, with a macOS, an iOS simulator and an iOS device slice. `Package.swift` consumes them as binary targets when `PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS` is set. Without it the package uses the pinned source package, which is what a clone and a package that depends on this one get.
 
 ## Decisions that shape everything
 

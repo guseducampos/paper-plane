@@ -4,12 +4,12 @@ set -euo pipefail
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 readonly REPO_ROOT
 source "$REPO_ROOT/Scripts/swiftsyntax-mode.sh" "$REPO_ROOT"
-readonly BUNDLE_ID=org.dynamicui.showcase
+readonly BUNDLE_ID=org.paperplane.showcase
 readonly IOS_SCRATCH="$REPO_ROOT/.build/ios"
-readonly IOS_CONFIGURATION=${DUI_IOS_CONFIGURATION:-release}
-readonly IOS_DEVICE_NAME=${DUI_IOS_DEVICE:-iPhone 17}
-readonly IOS_RUNTIME=${DUI_IOS_RUNTIME:-iOS 27.2}
-readonly APP="$IOS_SCRATCH/DUIShowcase.app"
+readonly IOS_CONFIGURATION=${PAPER_PLANE_IOS_CONFIGURATION:-release}
+readonly IOS_DEVICE_NAME=${PAPER_PLANE_IOS_DEVICE:-iPhone 17}
+readonly IOS_RUNTIME=${PAPER_PLANE_IOS_RUNTIME:-iOS 27.2}
+readonly APP="$IOS_SCRATCH/PaperPlaneShowcase.app"
 
 minimum_ios() {
     sed -n 's/^let minimumIOSVersion = "\(.*\)"$/\1/p' "$REPO_ROOT/Package.swift"
@@ -46,7 +46,7 @@ build_app() {
     local sdk
     sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
     swift build --package-path "$REPO_ROOT" --scratch-path "$IOS_SCRATCH" -c "$IOS_CONFIGURATION" \
-        --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --product DUIShowcase \
+        --triple "arm64-apple-ios$(minimum_ios)-simulator" --sdk "$sdk" --product PaperPlaneShowcase \
         -Xlinker -platform_version -Xlinker ios-simulator -Xlinker "$(minimum_ios)" -Xlinker "$(simulator_sdk_version)"
 
     local products
@@ -55,7 +55,7 @@ build_app() {
 
     rm -rf "$APP"
     mkdir -p "$APP/Examples"
-    cp "$products/DUIShowcase" "$APP/DUIShowcase"
+    cp "$products/PaperPlaneShowcase" "$APP/PaperPlaneShowcase"
     cp "$REPO_ROOT"/Examples/ios/*.swift "$APP/Examples/"
 
     cat > "$APP/Info.plist" <<PLIST
@@ -63,10 +63,10 @@ build_app() {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleExecutable</key><string>DUIShowcase</string>
+    <key>CFBundleExecutable</key><string>PaperPlaneShowcase</string>
     <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
-    <key>CFBundleName</key><string>Dynamic UI</string>
-    <key>CFBundleDisplayName</key><string>Dynamic UI</string>
+    <key>CFBundleName</key><string>Paper Plane</string>
+    <key>CFBundleDisplayName</key><string>Paper Plane</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleVersion</key><string>1</string>
@@ -91,4 +91,4 @@ if [ -d "$SIMULATOR_APP" ]; then
     open -a "$SIMULATOR_APP" --args -CurrentDeviceUDID "$DEVICE" || true
 fi
 xcrun simctl launch --terminate-running-process "$DEVICE" "$BUNDLE_ID"
-echo "Launched DUIShowcase on simulator $DEVICE"
+echo "Launched PaperPlaneShowcase on simulator $DEVICE"

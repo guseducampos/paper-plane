@@ -2,11 +2,11 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-unset DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS
+unset PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS
 
 package=Integration/Standalone
 scratch=$PWD/.build/standalone-check
-modulesAConsumerNeverBuilds=(EngineHarness ViewSnapshot IOSDriver BindingGenerator Capabilities TestBootstrap DUIHost DUIShowcase dui bindgen)
+modulesAConsumerNeverBuilds=(EngineHarness ViewSnapshot IOSDriver BindingGenerator Capabilities TestBootstrap PaperPlaneHost PaperPlaneShowcase PaperPlaneCLI bindgen)
 uiFrameworks='/(SwiftUI|SwiftUICore|AppKit|UIKit|Charts)\.framework/'
 
 fail() {

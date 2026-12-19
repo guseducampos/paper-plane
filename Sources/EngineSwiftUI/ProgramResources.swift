@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 import SwiftUI
 
-let emptyResourceBundlePrefix = "DynamicUI-NoResources-"
+let emptyResourceBundlePrefix = "PaperPlane-NoResources-"
 
 let emptyResourceBundleDirectory = FileManager.default.temporaryDirectory.appending(
     path: "\(emptyResourceBundlePrefix)\(UUID().uuidString).bundle",

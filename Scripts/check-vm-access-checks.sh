@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 source Scripts/swiftsyntax-mode.sh "$PWD"
 
 if [[ "${1:-}" != "--no-build" ]]; then
-    swift build -c release --product dui > /dev/null 2>&1 || { echo "release build failed" >&2; exit 2; }
+    swift build -c release --product paperplane > /dev/null 2>&1 || { echo "release build failed" >&2; exit 2; }
 fi
 
 object=${VM_OBJECT:-.build/release/EngineVM.o}

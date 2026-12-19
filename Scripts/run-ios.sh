@@ -8,7 +8,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --package)
             if [ $# -lt 2 ]; then
-                echo "usage: Scripts/run-ios.sh [--package <dir.duipackage>]... <file.swift> [screenshot.png]" >&2
+                echo "usage: Scripts/run-ios.sh [--package <dir.paperplane>]... <file.swift> [screenshot.png]" >&2
                 exit 2
             fi
             PACKAGES+=("$(cd "$(dirname "$2")" && pwd)/$(basename "$2")")
@@ -22,7 +22,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "${#POSITIONAL[@]}" -lt 1 ]; then
-    echo "usage: Scripts/run-ios.sh [--package <dir.duipackage>]... <file.swift> [screenshot.png]" >&2
+    echo "usage: Scripts/run-ios.sh [--package <dir.paperplane>]... <file.swift> [screenshot.png]" >&2
     exit 2
 fi
 readonly PROGRAM=$(cd "$(dirname "${POSITIONAL[0]}")" && pwd)/$(basename "${POSITIONAL[0]}")
@@ -46,7 +46,7 @@ if [ "${#PACKAGES[@]}" -gt 0 ]; then
         PACKAGE_ENV="${PACKAGE_ENV:+$PACKAGE_ENV:}packages/$base"
     done
 fi
-SIMCTL_CHILD_DUI_PACKAGES="$PACKAGE_ENV" launch_host view programs/run.swift results/run
+SIMCTL_CHILD_PAPER_PLANE_PACKAGES="$PACKAGE_ENV" launch_host view programs/run.swift results/run
 if ! wait_for_done "$data/Documents/results/run/log.txt" 30; then
     echo "the host did not finish within 30 seconds" >&2
 fi

@@ -12,13 +12,13 @@ BUCKETS = [
     ("Swift Charts", lambda stack: in_binary(stack, {"Charts"})),
     ("Text layout and drawing (CoreText)", lambda stack: nearest_group(stack) == "text"),
     ("Core Animation commit and drawing", lambda stack: nearest_group(stack) == "drawing"),
-    ("Bridge view bodies (NodeView, renderView, ChildViews)", lambda stack: in_module(stack, "dui", BRIDGE)),
+    ("Bridge view bodies (NodeView, renderView, ChildViews)", lambda stack: in_module(stack, "paperplane", BRIDGE)),
     ("Program's own view bodies (swiftc build)", lambda stack: in_module(stack, "program", re.compile(r"body\.getter"))),
     ("Layout computation (SwiftUI sizeThatFits and placement, AppKit constraints)", lambda stack: matches(stack, LAYOUT)),
-    ("Engine: sharing unchanged subtrees", lambda stack: in_module(stack, "dui", re.compile(r"sharingUnchangedParts|ViewNode\.sharing"))),
-    ("Engine: building the tree in the VM (makeView, takeViewResult, viewNode)", lambda stack: in_module(stack, "dui", re.compile(r"makeView|takeViewResult|viewNode|viewArgument"))),
-    ("Engine: VM running the action (Machine.run, library calls)", lambda stack: in_module(stack, "dui", re.compile(r"Machine\.|Heap\."))),
-    ("Engine: publishing (ProgramModel, ProgramSession)", lambda stack: in_module(stack, "dui", re.compile(r"ProgramModel|ProgramSession"))),
+    ("Engine: sharing unchanged subtrees", lambda stack: in_module(stack, "paperplane", re.compile(r"sharingUnchangedParts|ViewNode\.sharing"))),
+    ("Engine: building the tree in the VM (makeView, takeViewResult, viewNode)", lambda stack: in_module(stack, "paperplane", re.compile(r"makeView|takeViewResult|viewNode|viewArgument"))),
+    ("Engine: VM running the action (Machine.run, library calls)", lambda stack: in_module(stack, "paperplane", re.compile(r"Machine\.|Heap\."))),
+    ("Engine: publishing (ProgramModel, ProgramSession)", lambda stack: in_module(stack, "paperplane", re.compile(r"ProgramModel|ProgramSession"))),
     ("SwiftUI and AttributeGraph update (AG, ViewGraph, AnyView, _ViewList, ForEach)", lambda stack: in_binary(stack, {"AttributeGraph", "SwiftUI", "SwiftUICore"})),
     ("AppKit event handling and run loop", lambda stack: in_binary(stack, {"AppKit", "HIToolbox", "CoreFoundation", "Foundation"})),
 ]
@@ -29,7 +29,7 @@ BRIDGE = re.compile(r"NodeView|renderView|InterpretedView|ProgramView|ChildViews
 
 TEXT_BINARIES = {"CoreText", "libFontParser.dylib", "UIFoundation"}
 DRAWING_BINARIES = {"QuartzCore", "CoreGraphics", "RenderBox", "Metal", "IOSurface", "AGXMetalG13X", "libRIP.A.dylib", "CoreImage", "ImageIO", "CoreSVG"}
-FRAMEWORK_BINARIES = {"SwiftUI", "SwiftUICore", "AttributeGraph", "AppKit", "Charts", "dui", "program"}
+FRAMEWORK_BINARIES = {"SwiftUI", "SwiftUICore", "AttributeGraph", "AppKit", "Charts", "paperplane", "program"}
 
 
 def nearest_group(stack):
@@ -168,7 +168,7 @@ def render(name, summary):
 
 def main():
     directory = sys.argv[1]
-    profiles = [("engine-ui-dashboard", "dui"), ("engine-ui-rows", "dui"), ("native-ui-dashboard", "program")]
+    profiles = [("engine-ui-dashboard", "paperplane"), ("engine-ui-rows", "paperplane"), ("native-ui-dashboard", "program")]
     output = []
     summaries = {}
     for name, process in profiles:

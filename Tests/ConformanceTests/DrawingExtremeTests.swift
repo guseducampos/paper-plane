@@ -69,13 +69,13 @@ private func extremeDrawingProgram(_ expression: String) -> String {
 
 @Test("Drawing with extreme values finishes in a separate process", arguments: extremeDrawings)
 func extremeDrawingFinishesInAChildProcess(expression: String) async throws {
-    let directory = FileManager.default.temporaryDirectory.appending(path: "dui-draw-\(UUID().uuidString)")
+    let directory = FileManager.default.temporaryDirectory.appending(path: "paperplane-draw-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let program = directory.appending(path: "program.swift")
     let image = directory.appending(path: "program.png")
     try extremeDrawingProgram(expression).write(to: program, atomically: true, encoding: .utf8)
-    let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["render", program.path, image.path], timeout: 60)
+    let output = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["render", program.path, image.path], timeout: 60)
     #expect(output.exit == .exited(0), "\(expression): \(output.exit) \(output.stderrText)")
     #expect(FileManager.default.fileExists(atPath: image.path), "\(expression) drew no image")
 }

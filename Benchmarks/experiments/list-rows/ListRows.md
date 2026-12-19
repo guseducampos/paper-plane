@@ -8,7 +8,7 @@ swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macosx26.0 rows
 ./rows compare a.png b.png
 Benchmarks/experiments/list-rows/run-ios.sh <layout> <wrap> <rows> [options]
 LIST_ROWS_BATCH=<file of argument lines> LIST_ROWS_SHOTS=<dir> Benchmarks/experiments/list-rows/run-ios.sh plain
-.build/release/dui bench Benchmarks/experiments/list-rows/engine-list-simple-rows.swift
+.build/release/paperplane bench Benchmarks/experiments/list-rows/engine-list-simple-rows.swift
 ```
 
 Layouts: `plain` (`List { ForEach }`), `section` (with header and footer), `form` (`Form { Section }`), `statics` (static rows before and after), `decorated` (`listRowBackground`, `listRowInsets`, `listRowSeparator`, `listRowSeparatorTint`), `badges`, `swipe` (`swipeActions`), `selection` (`List(selection:)` with an explicit `.tag` that differs from the id), `implicit` (the same with the `ForEach` id as the tag), `links` (`NavigationLink(value:)` rows in a `NavigationStack`), `delete` (`onDelete`, and edit mode on iOS), `menu` (`contextMenu`), `buttons`, `controls` (a `Form` of `Toggle`, `Picker`, `LabeledContent`), `disclosure` (`DisclosureGroup` rows), `lazy` (a `LazyVStack` in a `ScrollView`, for the capture kinds). `visible` publishes three times after the first frame and reports what each publish did to the rows on screen.
@@ -137,4 +137,4 @@ Main-thread CPU, ms: first frame / counter update (median of 12) / insert at 0 (
 
 First frames, updates and inserts barely grow with N on either platform; a jump to the end grows with N in compiled SwiftUI itself, 2 s at 100,000 rows. iOS `Form` does not grow with its rows, unlike macOS `Form`, whose first layout grows with the square of its rows.
 
-The engine today (`engine-list-simple-rows.swift`, release `dui bench`, view build / rebuild / first frame / press to frame, ms): 250 rows 0.39 / 0.33 / 14.8 / 9.5; 1,000 rows 1.54 / 1.27 / 16.3 / 12.9; 4,000 rows 5.67 / 4.99 / 19.9 / 21.4; 6,000 and 20,000 rows stop at the 20,000-node limit.
+The engine today (`engine-list-simple-rows.swift`, release `paperplane bench`, view build / rebuild / first frame / press to frame, ms): 250 rows 0.39 / 0.33 / 14.8 / 9.5; 1,000 rows 1.54 / 1.27 / 16.3 / 12.9; 4,000 rows 5.67 / 4.99 / 19.9 / 21.4; 6,000 and 20,000 rows stop at the 20,000-node limit.

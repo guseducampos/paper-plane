@@ -56,15 +56,15 @@ compiler_identity() {
 }
 
 build_engine() {
-    echo "building dui in release" >&2
-    (cd "$ROOT" && swift build -c release --product dui >&2)
-    DUI="$ROOT/.build/release/dui"
+    echo "building paperplane in release" >&2
+    (cd "$ROOT" && swift build -c release --product paperplane >&2)
+    PAPERPLANE="$ROOT/.build/release/paperplane"
 }
 
 native_binary() {
     local program="$1" source key directory
     source="$(source_of "$program")"
-    key="$( { compiler_identity; cat "$source" "$ROOT/Sources/ViewSnapshot/ViewSnapshot.swift" "$ROOT/Sources/dui/PerfProbe.swift" "$PERF/NativePerfDriver.swift"; } | shasum -a 256 | cut -c1-16)"
+    key="$( { compiler_identity; cat "$source" "$ROOT/Sources/ViewSnapshot/ViewSnapshot.swift" "$ROOT/Sources/PaperPlaneCLI/PerfProbe.swift" "$PERF/NativePerfDriver.swift"; } | shasum -a 256 | cut -c1-16)"
     directory="$OUT/native/$program-$key"
     if [ ! -x "$directory/program" ]; then
         echo "building $program with swiftc -O" >&2
@@ -78,7 +78,7 @@ native_binary() {
             printf 'exit(await runNativePerf { ContentView() })\n'
         } > "$directory.staging/main.swift"
         (cd "$directory.staging" && xcrun swiftc "${SWIFTC_FLAGS[@]}" -module-name program main.swift \
-            "$ROOT/Sources/ViewSnapshot/ViewSnapshot.swift" "$ROOT/Sources/dui/PerfProbe.swift" "$PERF/NativePerfDriver.swift" \
+            "$ROOT/Sources/ViewSnapshot/ViewSnapshot.swift" "$ROOT/Sources/PaperPlaneCLI/PerfProbe.swift" "$PERF/NativePerfDriver.swift" \
             -o program >&2)
         rm -rf "$directory"
         mv "$directory.staging" "$directory"
@@ -97,7 +97,7 @@ has_appkit() {
 appkit_binary() {
     local program="$1" source key directory
     source="$(appkit_source "$program")"
-    key="$( { compiler_identity; cat "$source" "$ROOT/Sources/dui/PerfProbe.swift" "$PERF/AppKitPerfDriver.swift"; } | shasum -a 256 | cut -c1-16)"
+    key="$( { compiler_identity; cat "$source" "$ROOT/Sources/PaperPlaneCLI/PerfProbe.swift" "$PERF/AppKitPerfDriver.swift"; } | shasum -a 256 | cut -c1-16)"
     directory="$OUT/appkit/$program-$key"
     if [ ! -x "$directory/program" ]; then
         echo "building the AppKit $program with swiftc -O" >&2
@@ -108,7 +108,7 @@ appkit_binary() {
             printf '\nexit(runAppKitPerf { makeContentView() })\n'
         } > "$directory.staging/main.swift"
         (cd "$directory.staging" && xcrun swiftc "${SWIFTC_FLAGS[@]}" -module-name program main.swift \
-            "$ROOT/Sources/dui/PerfProbe.swift" "$PERF/AppKitPerfDriver.swift" -o program >&2)
+            "$ROOT/Sources/PaperPlaneCLI/PerfProbe.swift" "$PERF/AppKitPerfDriver.swift" -o program >&2)
         rm -rf "$directory"
         mv "$directory.staging" "$directory"
     fi
@@ -117,12 +117,12 @@ appkit_binary() {
 
 web_host() {
     local key directory
-    key="$( { compiler_identity; cat "$PERF/webhost/main.swift" "$ROOT/Sources/dui/PerfProbe.swift"; } | shasum -a 256 | cut -c1-16)"
+    key="$( { compiler_identity; cat "$PERF/webhost/main.swift" "$ROOT/Sources/PaperPlaneCLI/PerfProbe.swift"; } | shasum -a 256 | cut -c1-16)"
     directory="$OUT/bin/webhost-$key"
     if [ ! -x "$directory/webhost" ]; then
         echo "building webhost with swiftc -O" >&2
         mkdir -p "$directory"
-        xcrun swiftc "${SWIFTC_FLAGS[@]}" -module-name webhost "$PERF/webhost/main.swift" "$ROOT/Sources/dui/PerfProbe.swift" \
+        xcrun swiftc "${SWIFTC_FLAGS[@]}" -module-name webhost "$PERF/webhost/main.swift" "$ROOT/Sources/PaperPlaneCLI/PerfProbe.swift" \
             -o "$directory/webhost" >&2
     fi
     echo "$directory/webhost"
@@ -133,7 +133,7 @@ load_average() {
 }
 
 stray_processes() {
-    pgrep -fl 'swiftpm-testing-helper|\.build/(release|debug)/dui |xcodebuild|swift-build|Simulator\.app' 2>/dev/null | grep -v "^$$ " || true
+    pgrep -fl 'swiftpm-testing-helper|\.build/(release|debug)/paperplane |xcodebuild|swift-build|Simulator\.app' 2>/dev/null | grep -v "^$$ " || true
     xcrun simctl list devices booted 2>/dev/null | grep -E '\(Booted\)' || true
 }
 
@@ -173,7 +173,7 @@ run_side() {
     local program="$1" side="$2" output="$3" steps
     steps="$(steps_of "$program")"
     case "$side" in
-        engine) "$DUI" perf "$(source_of "$program")" "$steps" ;;
+        engine) "$PAPERPLANE" perf "$(source_of "$program")" "$steps" ;;
         native) "$(native_binary "$program")" "$steps" ;;
         appkit) "$(appkit_binary "$program")" "$steps" ;;
         web-vanilla|web-react) "$WEBHOST" "$(page_of "$program" "$side")" "$steps" "$(window_size "$program")" ;;
@@ -280,7 +280,7 @@ profile() {
     local program
     for program in ui-dashboard ui-rows; do
         wait_for_quiet
-        profile_one "engine-$program" "$DUI" perf "$(source_of "$program")" "$(steps_of "$program")" --repeat "$REPEATS"
+        profile_one "engine-$program" "$PAPERPLANE" perf "$(source_of "$program")" "$(steps_of "$program")" --repeat "$REPEATS"
     done
     native_binary ui-dashboard > /dev/null
     wait_for_quiet

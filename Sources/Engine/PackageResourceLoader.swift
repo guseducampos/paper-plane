@@ -21,7 +21,7 @@ private let supportedImageExtensions: Set<String> = ["png", "jpg", "jpeg"]
 private let looseImageExtensions: Set<String> = ["png", "jpg", "jpeg", "pdf", "svg", "heic", "gif", "tiff"]
 private let maximumAssetImagePixels = 4096 * 4096
 private let stringsBundleFormat = "1"
-private let completedBundleMarker = "Contents/DynamicUI-complete"
+private let completedBundleMarker = "Contents/PaperPlane-complete"
 
 public func moduleHasResources(_ directory: URL) -> Bool {
     let enumerator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
@@ -39,7 +39,7 @@ public func loadModuleResources(module: String, from directory: URL, development
         module: module,
         tables: reader.tables,
         developmentRegion: developmentRegion ?? reader.sourceLanguage ?? "en",
-        cacheRoot: cacheRoot ?? FileManager.default.temporaryDirectory.appending(path: "DynamicUI-Packages", directoryHint: .isDirectory)
+        cacheRoot: cacheRoot ?? FileManager.default.temporaryDirectory.appending(path: "PaperPlane-Packages", directoryHint: .isDirectory)
     )
     let resources = ModuleResources(module: module, bundleDirectory: bundle, colors: reader.colors, images: reader.images)
     return PackageResourceLoadResult(resources: resources, issues: reader.issues)
@@ -370,7 +370,7 @@ private func writeStringsBundle(module: String, tables: [String: [String: [Strin
     try manager.createDirectory(at: resources, withIntermediateDirectories: true)
     let info: [String: Any] = [
         "CFBundleDevelopmentRegion": developmentRegion,
-        "CFBundleIdentifier": "dynamicui.package.\(module)",
+        "CFBundleIdentifier": "paperplane.package.\(module)",
         "CFBundleInfoDictionaryVersion": "6.0",
         "CFBundlePackageType": "BNDL",
     ]

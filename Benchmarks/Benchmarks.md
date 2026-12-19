@@ -1,6 +1,6 @@
 # Benchmarks
 
-Fixed benchmark programs measuring Dynamic-UI's compile latency, VM throughput, SwiftUI view-tree construction, and real interactive UI performance on Apple Silicon. Always measure from a release build.
+Fixed benchmark programs measuring Paper Plane's compile latency, VM throughput, SwiftUI view-tree construction, and real interactive UI performance on Apple Silicon. Always measure from a release build.
 
 ## Running the Benchmarks
 
@@ -14,20 +14,20 @@ Or run individual benchmarks directly:
 
 ```sh
 swift build -c release
-.build/release/dui bench Benchmarks/compile-500-lines.swift
-.build/release/dui bench Benchmarks/vm-loop-and-recursion.swift
-.build/release/dui bench Benchmarks/vm-object-properties.swift
-.build/release/dui bench Benchmarks/view-tree.swift
-.build/release/dui bench Benchmarks/ui-rows.swift
-.build/release/dui bench Benchmarks/ui-long-action.swift
-.build/release/dui bench Benchmarks/ui-dashboard.swift
-.build/release/dui bench Benchmarks/ui-settings-form.swift
-.build/release/dui bench Benchmarks/ui-editable-rows.swift
-.build/release/dui bench Benchmarks/ui-ring.swift
-.build/release/dui bench Benchmarks/ui-animated-toggle.swift
-.build/release/dui bench Benchmarks/ui-text-rows.swift
-.build/release/dui bench Benchmarks/vm-state-writes.swift
-.build/release/dui bench Benchmarks/vm-animation-scopes.swift
+.build/release/paperplane bench Benchmarks/compile-500-lines.swift
+.build/release/paperplane bench Benchmarks/vm-loop-and-recursion.swift
+.build/release/paperplane bench Benchmarks/vm-object-properties.swift
+.build/release/paperplane bench Benchmarks/view-tree.swift
+.build/release/paperplane bench Benchmarks/ui-rows.swift
+.build/release/paperplane bench Benchmarks/ui-long-action.swift
+.build/release/paperplane bench Benchmarks/ui-dashboard.swift
+.build/release/paperplane bench Benchmarks/ui-settings-form.swift
+.build/release/paperplane bench Benchmarks/ui-editable-rows.swift
+.build/release/paperplane bench Benchmarks/ui-ring.swift
+.build/release/paperplane bench Benchmarks/ui-animated-toggle.swift
+.build/release/paperplane bench Benchmarks/ui-text-rows.swift
+.build/release/paperplane bench Benchmarks/vm-state-writes.swift
+.build/release/paperplane bench Benchmarks/vm-animation-scopes.swift
 ```
 
 After changing `EngineVM`, run `Scripts/check-vm-access-checks.sh` to verify that `Machine.run`, `Machine.viewNode`, and hot binding/library paths keep zero runtime exclusivity checks (`swift_beginAccess`), keep `pushFrame` inlined, and compile conditional jumps as branches rather than selects.
@@ -86,7 +86,7 @@ Measured on an Apple M1 Pro (macOS 27.2, Swift 6.4.2), saved in `Benchmarks/base
 - **Bytecode VM (`EngineVM`):** single contiguous tail-allocated `StorageObject` (32 B header, one allocation instead of three), 64-bit `modifiedSlots` fast path, zero `swift_beginAccess` calls in `Machine.run` and `Machine.viewNode`, fused loop compare-and-branch opcodes, and ~8 ms main-thread work slicing.
 - **SwiftUI Bridge (`EngineSwiftUI`):** immutable session state boxed into `RenderShared` (2 retains / 96 B per context copy instead of 33 retains / 1,072 B), typed child packing (`BridgeShape.typedChildren`), unchanged subtree sharing (`NodeSharing`), bounded LRU `Path` cache in `ShapeDrawer`, on-demand lazy row leasing for lazy stacks/grids/`List`, and in-pass binding-write rendering.
 
-## Comparison: Dynamic-UI vs. Compiled SwiftUI (`swiftc -O`), AppKit, and Web
+## Comparison: Paper Plane vs. Compiled SwiftUI (`swiftc -O`), AppKit, and Web
 
 Measured on an Apple M1 Pro (16 GB, macOS 27.2.1, macOS SDK 27.2, Swift 6.4.2). Every number is the median of 7 runs after 2 warm-up runs, alternating all five implementations (`engine`, `swiftc -O`, hand-written `AppKit`, `WKWebView` vanilla JS, and `WKWebView` React 18.3.1), with each run starting a fresh process. Numbers marked with a spread varied by more than 15% across the 7 runs.
 
@@ -101,12 +101,12 @@ The script waits until the load average is below 3 (`PERF_MAX_LOAD`) and writes 
 
 ### The sides
 
-- **engine:** `dui perf <file> <steps>`, built by `swift build -c release`. It compiles the source, shows `LiveProgram` in an off-screen borderless window, and drives the steps with `LiveProgram.measure`, as `dui time` does.
-- **swiftc -O:** the same source compiled with `swiftc -O -wmo -g -swift-version 6 -target arm64-apple-macos26.0` and the installed SDK, together with `Sources/ViewSnapshot/ViewSnapshot.swift`, `Sources/dui/PerfProbe.swift` and `Scripts/perf/NativePerfDriver.swift`, with `Button`, `Toggle` and `TextField` aliased to the recording controls, as `NativeCompiler.compiledTimed` does but in release. Both binaries record minimum OS 26.0 and SDK 27.2 (`otool -l`, `LC_BUILD_VERSION`). `-g` adds only debug information, so inlined frames such as `LiveSnapshot.fit()` show in profiles. Builds are cached under `.build/perf/native/`.
-- **AppKit:** `Benchmarks/appkit/<program>.swift`, the same screen written by hand in AppKit, compiled with the same `swiftc` flags together with `Sources/dui/PerfProbe.swift` and `Scripts/perf/AppKitPerfDriver.swift`. Plain stacks are `NSStackView`s under Auto Layout, the lists are view-based `NSTableView`s that reuse their cells, and an action changes only the views it affects, as the vanilla web pages do. There is no AppKit `ui-dashboard`, because Swift Charts has no AppKit counterpart. Builds are cached under `.build/perf/appkit/`.
+- **engine:** `paperplane perf <file> <steps>`, built by `swift build -c release`. It compiles the source, shows `LiveProgram` in an off-screen borderless window, and drives the steps with `LiveProgram.measure`, as `paperplane time` does.
+- **swiftc -O:** the same source compiled with `swiftc -O -wmo -g -swift-version 6 -target arm64-apple-macos26.0` and the installed SDK, together with `Sources/ViewSnapshot/ViewSnapshot.swift`, `Sources/PaperPlaneCLI/PerfProbe.swift` and `Scripts/perf/NativePerfDriver.swift`, with `Button`, `Toggle` and `TextField` aliased to the recording controls, as `NativeCompiler.compiledTimed` does but in release. Both binaries record minimum OS 26.0 and SDK 27.2 (`otool -l`, `LC_BUILD_VERSION`). `-g` adds only debug information, so inlined frames such as `LiveSnapshot.fit()` show in profiles. Builds are cached under `.build/perf/native/`.
+- **AppKit:** `Benchmarks/appkit/<program>.swift`, the same screen written by hand in AppKit, compiled with the same `swiftc` flags together with `Sources/PaperPlaneCLI/PerfProbe.swift` and `Scripts/perf/AppKitPerfDriver.swift`. Plain stacks are `NSStackView`s under Auto Layout, the lists are view-based `NSTableView`s that reuse their cells, and an action changes only the views it affects, as the vanilla web pages do. There is no AppKit `ui-dashboard`, because Swift Charts has no AppKit counterpart. Builds are cached under `.build/perf/appkit/`.
 - **web:** `Scripts/perf/webhost/main.swift`, compiled with the same `swiftc` flags, puts one `WKWebView` in an off-screen borderless window of the size the `swiftc -O` build fits its content to (`.build/perf/sizes/`), loads `Benchmarks/web/<program>/index.html` (vanilla) or `react.html` (React 18.3.1 production builds from `Benchmarks/web/vendor/`), and drives the same step list. It turns off WebKit's window occlusion detection and hidden-page throttling through private preference keys, so `requestAnimationFrame` runs at 60 Hz off screen: the page measures a median frame interval of 17 ms (1 ms timer resolution) in every run.
 
-`Sources/dui/PerfProbe.swift` holds the measurements all three share: the time since the process started (`sysctl` `KERN_PROC_PID` start time against `gettimeofday`), `proc_pid_rusage` `ri_phys_footprint`, `ri_lifetime_max_phys_footprint` and user plus system time.
+`Sources/PaperPlaneCLI/PerfProbe.swift` holds the measurements all three share: the time since the process started (`sysctl` `KERN_PROC_PID` start time against `gettimeofday`), `proc_pid_rusage` `ri_phys_footprint`, `ri_lifetime_max_phys_footprint` and user plus system time.
 
 The two React files were downloaded once from cdnjs (`https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js` and `.../react-dom/18.3.1/umd/react-dom.production.min.js`), checked for the `@license React` banner and the version string `18.3.1`, and are loaded only by the benchmark pages:
 
@@ -137,7 +137,7 @@ The two React files were downloaded once from cdnjs (`https://cdnjs.cloudflare.c
 
 ### Step lists
 
-| Program | Window | Steps (`dui time` JSON) |
+| Program | Window | Steps (`paperplane time` JSON) |
 |---|---|---|
 | `ui-dashboard.swift` | 560×677 | `[0, 1, 0, {"toggle": 0, "to": false}, {"type": 1, "text": "co"}]`: next period, flag the first row, next period, hide the chart, search “co” |
 | `ui-rows.swift` | 360×6593 | `[0, {"type": 0, "text": "hello"}, {"toggle": 1, "to": true}]` |
@@ -434,7 +434,7 @@ Press to frame per step for view-tree, ms:
 
 The profiles in this section are those of 2026-11-28 at `d92b681c`; they were not taken again with the tables of 2026-12-01.
 
-`Scripts/perf-baseline.sh profile` runs the step list once, then 200 more times in the same process (`dui perf --repeat 200`; the `swiftc -O` driver takes the count as its second argument), alternating typed text with an empty field, and attaches `xctrace record --template 'Time Profiler'` for 20 s once the repeats start. Only main-thread samples of the measured process count, at 1 ms; samples whose leaf is a kernel wait are idle and left out. Each busy sample goes to the first bucket in this order whose rule matches its stack: the harness's own `LiveSnapshot.fit()` before each click (outside the timed span); Swift Charts (any `Charts` frame); text (the frame nearest the leaf that belongs to a known framework is CoreText or UIFoundation); Core Animation commit and drawing (that nearest frame is QuartzCore, CoreGraphics, RenderBox or Metal; SwiftUI updates that run inside a CA commit handler count as SwiftUI, not here); the bridge's view bodies (`NodeView`, `renderView`, `ChildViews`, `InterpretedView`, `ProgramView` frames in `dui`); the `swiftc -O` program's own `body` getters; layout computation (SwiftUI `sizeThatFits`, `LayoutComputer`, `StackLayout`, placement and AppKit `NSISEngine` frames, which includes attribute updates that layout pulls lazily); the engine's `sharingUnchangedParts`; tree building in the VM (`makeView`, `takeViewResult`, `viewNode`, `viewArgument`); the VM running the action (`Machine.` and `Heap.` frames); publishing (`ProgramModel`, `ProgramSession`); SwiftUI and AttributeGraph update (any other SwiftUI, SwiftUICore or AttributeGraph frame); AppKit and the run loop; everything else. The last column leaves out the harness fit.
+`Scripts/perf-baseline.sh profile` runs the step list once, then 200 more times in the same process (`paperplane perf --repeat 200`; the `swiftc -O` driver takes the count as its second argument), alternating typed text with an empty field, and attaches `xctrace record --template 'Time Profiler'` for 20 s once the repeats start. Only main-thread samples of the measured process count, at 1 ms; samples whose leaf is a kernel wait are idle and left out. Each busy sample goes to the first bucket in this order whose rule matches its stack: the harness's own `LiveSnapshot.fit()` before each click (outside the timed span); Swift Charts (any `Charts` frame); text (the frame nearest the leaf that belongs to a known framework is CoreText or UIFoundation); Core Animation commit and drawing (that nearest frame is QuartzCore, CoreGraphics, RenderBox or Metal; SwiftUI updates that run inside a CA commit handler count as SwiftUI, not here); the bridge's view bodies (`NodeView`, `renderView`, `ChildViews`, `InterpretedView`, `ProgramView` frames in `paperplane`); the `swiftc -O` program's own `body` getters; layout computation (SwiftUI `sizeThatFits`, `LayoutComputer`, `StackLayout`, placement and AppKit `NSISEngine` frames, which includes attribute updates that layout pulls lazily); the engine's `sharingUnchangedParts`; tree building in the VM (`makeView`, `takeViewResult`, `viewNode`, `viewArgument`); the VM running the action (`Machine.` and `Heap.` frames); publishing (`ProgramModel`, `ProgramSession`); SwiftUI and AttributeGraph update (any other SwiftUI, SwiftUICore or AttributeGraph frame); AppKit and the run loop; everything else. The last column leaves out the harness fit.
 
 The `swiftc -O` build finds controls by the number each recorded control claimed when it appeared, not by position, so after the search filters the list, its `press(1)` finds no control; it skipped 10 of every 100 repeated steps (every other flag press), while the engine performed all of them.
 

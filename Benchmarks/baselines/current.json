@@ -4,7 +4,7 @@
     "timestamp_utc": "2026-12-09T12:20:32Z",
     "machine": "Apple M1 Pro",
     "swift_version": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
-    "dui_binary": ".build/release/dui",
+    "paperplane_binary": ".build/release/paperplane",
     "load_before": [
       8.64,
       6.9,

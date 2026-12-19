@@ -2,27 +2,27 @@ import Foundation
 import SwiftUI
 
 @main
-struct DUINativeHostApp: App {
+struct PaperPlaneNativeHostApp: App {
     init() {
         setvbuf(stdout, nil, _IONBF, 0)
     }
 
     var body: some Scene {
         WindowGroup {
-            DUINativeHostRoot()
+            PaperPlaneNativeHostRoot()
         }
     }
 }
 
 @MainActor
-var duiNativeDriverStarted = false
+var paperPlaneNativeDriverStarted = false
 
-struct DUINativeHostRoot: View {
+struct PaperPlaneNativeHostRoot: View {
     var body: some View {
         ContentView()
             .onAppear {
-                guard !duiNativeDriverStarted, let driver = IOSDriver.fromEnvironment() else { return }
-                duiNativeDriverStarted = true
+                guard !paperPlaneNativeDriverStarted, let driver = IOSDriver.fromEnvironment() else { return }
+                paperPlaneNativeDriverStarted = true
                 Task { await driver.run() }
             }
     }

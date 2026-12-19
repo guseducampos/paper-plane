@@ -1,7 +1,7 @@
 import Foundation
 
 enum HostFixture {
-    static let environmentKey = "DUI_HOST_FIXTURE"
+    static let environmentKey = "PAPER_PLANE_HOST_FIXTURE"
 
     enum Answer: Equatable {
         case denied

@@ -1,4 +1,4 @@
-import DynamicUI
+import PaperPlane
 import Foundation
 #if canImport(UIKit)
 import IOSDriver
@@ -21,10 +21,10 @@ struct HostRequest {
 
     static func fromEnvironment() -> HostRequest? {
         let environment = ProcessInfo.processInfo.environment
-        guard let mode = environment["DUI_MODE"].flatMap(HostMode.init(rawValue:)), let program = environment["DUI_PROGRAM"] else { return nil }
+        guard let mode = environment["PAPER_PLANE_MODE"].flatMap(HostMode.init(rawValue:)), let program = environment["PAPER_PLANE_PROGRAM"] else { return nil }
         let documents = URL(fileURLWithPath: NSHomeDirectory()).appending(path: "Documents")
-        let results = documents.appending(path: environment["DUI_RESULTS"] ?? "results")
-        let packages = (environment["DUI_PACKAGES"] ?? "")
+        let results = documents.appending(path: environment["PAPER_PLANE_RESULTS"] ?? "results")
+        let packages = (environment["PAPER_PLANE_PACKAGES"] ?? "")
             .split(separator: ":")
             .map { documents.appending(path: String($0)) }
         return HostRequest(mode: mode, program: documents.appending(path: program), results: results, packages: packages)
@@ -43,7 +43,7 @@ final class ResultLog {
 
     func record(_ line: String) {
         lines.append(line)
-        print("dui-host: \(line)")
+        print("paperplane-host: \(line)")
         write(lines.joined(separator: "\n") + "\n", to: "log.txt")
     }
 
@@ -73,7 +73,7 @@ final class HostState: ObservableObject {
 
     func start() {
         guard let request, let log else {
-            message = "Set DUI_MODE and DUI_PROGRAM"
+            message = "Set PAPER_PLANE_MODE and PAPER_PLANE_PROGRAM"
             return
         }
         switch request.mode {
@@ -267,7 +267,7 @@ struct HostView: View {
 }
 
 @main
-struct DUIHostApp: App {
+struct PaperPlaneHostApp: App {
     var body: some Scene {
         WindowGroup {
             HostView()
@@ -276,7 +276,7 @@ struct DUIHostApp: App {
 }
 
 private func requestedLazyRowTurnLimits() -> LazyRowTurnLimits? {
-    switch ProcessInfo.processInfo.environment["DUI_LAZY_ROW_TURNS"] {
+    switch ProcessInfo.processInfo.environment["PAPER_PLANE_LAZY_ROW_TURNS"] {
     case "deferred":
         LazyRowTurnLimits(steps: LazyRowTurnLimits.standard.steps, buildTime: .zero, sizingTime: .zero)
     case "unbounded":

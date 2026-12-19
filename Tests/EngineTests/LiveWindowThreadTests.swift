@@ -47,7 +47,7 @@ private func globalQueueRuns(within limit: DispatchTimeInterval) async -> Bool {
     await withCheckedContinuation { continuation in
         let answer = Answer(continuation)
         DispatchQueue.global().async { answer.give(true) }
-        DispatchQueue(label: "dynamicui.tests.queue-probe").asyncAfter(deadline: .now() + limit) { answer.give(false) }
+        DispatchQueue(label: "paperplane.tests.queue-probe").asyncAfter(deadline: .now() + limit) { answer.give(false) }
     }
 }
 

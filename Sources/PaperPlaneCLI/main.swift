@@ -409,7 +409,7 @@ var allowedHosts: [String] = []
 var includedPaths = LibraryInputs()
 var swiftPackagePath: String?
 var packageOutputPath: String?
-var fixedLocation = ProcessInfo.processInfo.environment["DUI_LOCATION"].flatMap { $0.isEmpty ? nil : $0 }
+var fixedLocation = ProcessInfo.processInfo.environment["PAPER_PLANE_LOCATION"].flatMap { $0.isEmpty ? nil : $0 }
 var renderSize: CGSize?
 var perfRepeats = 0
 var targetPlatform = TargetPlatform.current
@@ -427,7 +427,7 @@ while let next = remaining.popFirst() {
         includedPaths.files.append(path)
     } else if next == "--package" {
         guard let path = remaining.popFirst() else {
-            printError("--package takes a .duipackage folder that dui add wrote")
+            printError("--package takes a .paperplane folder that paperplane add wrote")
             exit(2)
         }
         includedPaths.packages.append(path)
@@ -439,7 +439,7 @@ while let next = remaining.popFirst() {
         swiftPackagePath = path
     } else if next == "--output" {
         guard let path = remaining.popFirst() else {
-            printError("--output takes the folder to write the .duipackage into")
+            printError("--output takes the folder to write the .paperplane into")
             exit(2)
         }
         packageOutputPath = path
@@ -486,7 +486,7 @@ let toolLocationLimits: LocationLimits = {
     return limits
 }()
 if let fixedLocation, FixedLocationProvider(demoCoordinate: fixedLocation) == nil {
-    printError("DUI_LOCATION takes a latitude and a longitude, as in 37.33,-122.01, optionally followed by an accuracy in meters and a time in seconds since 1970, or denied, unavailable or pending; it is \(fixedLocation.debugDescription)")
+    printError("PAPER_PLANE_LOCATION takes a latitude and a longitude, as in 37.33,-122.01, optionally followed by an accuracy in meters and a time in seconds since 1970, or denied, unavailable or pending; it is \(fixedLocation.debugDescription)")
     exit(2)
 }
 let capabilityAccess = CapabilityAccess(
@@ -498,13 +498,13 @@ if targetPlatform != .current, arguments.count < 2 || arguments[1] != "check" {
 }
 if arguments.count == 2, arguments[1] == "add" {
     guard let swiftPackagePath else {
-        printError("usage: dui add --spm <package folder> [--output <folder>]")
+        printError("usage: paperplane add --spm <package folder> [--output <folder>]")
         exit(2)
     }
     exit(addPackage(fromSwiftPackage: swiftPackagePath, output: packageOutputPath))
 }
 if swiftPackagePath != nil || packageOutputPath != nil {
-    printError("--spm and --output belong to dui add")
+    printError("--spm and --output belong to paperplane add")
     exit(2)
 }
 if arguments.count == 5, arguments[1] == "compare-images", let rows = Int(arguments[4]) {
@@ -529,7 +529,7 @@ if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), a
     exit(MainActor.assumeIsolated { render(arguments[2], includes: includedPaths, to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: dui add --spm <package folder> [--output <folder>], dui run|check|bench <file.swift> [--include path]... [--module directory]... [--package x.duipackage]... [--allow-host host]... [--location lat,lon], dui check <file.swift> [--include path]... --platform ios|macos, dui render <file.swift> <image.png> [--include path]... [--live] [--size 900x600], dui time <file.swift> <steps.json>, dui steps <file.swift> <steps.json> <directory>, dui perf <file.swift> <steps.json> [--repeat N], dui show <file.swift> <seconds>, dui chains <count> [length], dui footprint <list.txt>, or dui compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: paperplane add --spm <package folder> [--output <folder>], paperplane run|check|bench <file.swift> [--include path]... [--module directory]... [--package x.paperplane]... [--allow-host host]... [--location lat,lon], paperplane check <file.swift> [--include path]... --platform ios|macos, paperplane render <file.swift> <image.png> [--include path]... [--live] [--size 900x600], paperplane time <file.swift> <steps.json>, paperplane steps <file.swift> <steps.json> <directory>, paperplane perf <file.swift> <steps.json> [--repeat N], paperplane show <file.swift> <seconds>, paperplane chains <count> [length], paperplane footprint <list.txt>, or paperplane compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 

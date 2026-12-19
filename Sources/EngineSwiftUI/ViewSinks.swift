@@ -11,8 +11,8 @@ public enum BridgeShape: Sendable, Equatable {
     public static let processDefault: BridgeShape = shape(in: ProcessInfo.processInfo.environment)
 
     static func shape(in environment: [String: String]) -> BridgeShape {
-        if environment["DUI_ERASED_BRIDGE"] == "1" { return .erased }
-        if environment["DUI_TYPED_SLOTS"] == "1" { return .typed }
+        if environment["PAPER_PLANE_ERASED_BRIDGE"] == "1" { return .erased }
+        if environment["PAPER_PLANE_TYPED_SLOTS"] == "1" { return .typed }
         return .typedChildren
     }
 }
@@ -82,7 +82,7 @@ let typedChainBudgetUnits = 10_500
 let typedChainBaseCost = 1
 
 private func defaultTypedChainLimit() -> Int {
-    ProcessInfo.processInfo.environment["DUI_TYPED_CHAIN_LIMIT"].flatMap(Int.init) ?? typedChainBudgetUnits
+    ProcessInfo.processInfo.environment["PAPER_PLANE_TYPED_CHAIN_LIMIT"].flatMap(Int.init) ?? typedChainBudgetUnits
 }
 
 let maximumRecordedChainRefusals = 4096

@@ -56,7 +56,7 @@ def parse_bench_line(text: str) -> dict:
         m = LINE_RE.search(line)
         if m:
             return {k: float(v) for k, v in m.groupdict().items() if v is not None}
-    raise RuntimeError(f"Unrecognized dui bench output:\n{text}")
+    raise RuntimeError(f"Unrecognized paperplane bench output:\n{text}")
 
 def run_cmd(args: list[str]) -> str:
     proc = subprocess.run(args, capture_output=True, text=True)
@@ -80,21 +80,21 @@ def machine_model() -> str:
 def load_avg() -> list[float]:
     return [round(x, 2) for x in os.getloadavg()]
 
-def measure_cold_start(dui: str, path: str, runs: int) -> dict:
+def measure_cold_start(paperplane: str, path: str, runs: int) -> dict:
     samples = []
     for _ in range(runs):
         t0 = time.perf_counter()
-        run_cmd([dui, "check", path])
+        run_cmd([paperplane, "check", path])
         samples.append((time.perf_counter() - t0) * 1000.0)
     return {
         "wall_ms": round(statistics.median(samples), 3),
         "samples_ms": [round(s, 3) for s in samples],
     }
 
-def measure_benchmark(dui: str, path: str, runs: int) -> dict:
+def measure_benchmark(paperplane: str, path: str, runs: int) -> dict:
     per_metric: dict[str, list[float]] = {}
     for _ in range(runs):
-        out = run_cmd([dui, "bench", path])
+        out = run_cmd([paperplane, "bench", path])
         parsed = parse_bench_line(out)
         for k, v in parsed.items():
             per_metric.setdefault(k, []).append(v)
@@ -130,8 +130,8 @@ def compare_results(base: dict, head: dict, threshold_pct: float) -> int:
     return 1 if regressions > 0 else 0
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Run and compare Dynamic UI release benchmarks.")
-    ap.add_argument("--dui", default=".build/release/dui", help="Path to release dui binary")
+    ap = argparse.ArgumentParser(description="Run and compare Paper Plane release benchmarks.")
+    ap.add_argument("--paperplane", default=".build/release/paperplane", help="Path to release paperplane binary")
     ap.add_argument("--output", help="Write JSON results to this file")
     ap.add_argument("--compare", help="Compare against a saved baseline JSON file")
     ap.add_argument("--only", help="Comma-separated substring filter for benchmark names")
@@ -147,8 +147,8 @@ def main() -> int:
             head = json.load(f)
         return compare_results(base, head, args.threshold)
 
-    if not os.path.isfile(args.dui):
-        print(f"Missing binary: {args.dui}. Build with `swift build -c release --product dui`.", file=sys.stderr)
+    if not os.path.isfile(args.paperplane):
+        print(f"Missing binary: {args.paperplane}. Build with `swift build -c release --product paperplane`.", file=sys.stderr)
         return 2
 
     only_filters = [s.strip() for s in args.only.split(",")] if args.only else None
@@ -163,7 +163,7 @@ def main() -> int:
             continue
         runs = args.runs or default_runs
         print(f"[cold] {name} ({runs} runs)...", file=sys.stderr, flush=True)
-        cold_results[name] = measure_cold_start(args.dui, path, runs)
+        cold_results[name] = measure_cold_start(args.paperplane, path, runs)
 
     bench_results = {}
     for name, path, default_runs in BENCHMARKS:
@@ -171,7 +171,7 @@ def main() -> int:
             continue
         runs = args.runs or default_runs
         print(f"[bench] {name} ({runs} runs)...", file=sys.stderr, flush=True)
-        bench_results[name] = measure_benchmark(args.dui, path, runs)
+        bench_results[name] = measure_benchmark(args.paperplane, path, runs)
 
     load_after = load_avg()
     payload = {
@@ -180,7 +180,7 @@ def main() -> int:
             "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "machine": machine_model(),
             "swift_version": swift_version(),
-            "dui_binary": args.dui,
+            "paperplane_binary": args.paperplane,
             "load_before": load_before,
             "load_after": load_after,
         },

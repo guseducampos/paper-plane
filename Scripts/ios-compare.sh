@@ -1,6 +1,6 @@
 #!/bin/bash
 
-readonly NATIVE_BUNDLE_ID=org.dynamicui.native
+readonly NATIVE_BUNDLE_ID=org.paperplane.native
 readonly NATIVE_CACHE="$IOS_SCRATCH/native-cache"
 readonly COMPARE_RESULTS="$IOS_SCRATCH/compare"
 readonly COMPARED_LIST="$REPO_ROOT/Scripts/ios-programs/compared.json"
@@ -37,24 +37,24 @@ environment_key() {
 
 build_native_app() {
     local program=$1 directory=$2
-    if [ -x "$directory/DUINative.app/DUINative" ]; then
+    if [ -x "$directory/PaperPlaneNative.app/PaperPlaneNative" ]; then
         return 0
     fi
     local staging="$directory.staging"
     rm -rf "$staging"
-    mkdir -p "$staging/DUINative.app"
+    mkdir -p "$staging/PaperPlaneNative.app"
     cp "$program" "$staging/program.swift"
     local sdk
     sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
     if ! (cd "$staging" && deadline 300 xcrun swiftc -swift-version 6 -target "arm64-apple-ios$(minimum_ios)-simulator" -sdk "$sdk" \
-        -module-name program program.swift "$NATIVE_SHIM" "$NATIVE_DRIVER" -o DUINative.app/DUINative > build.log 2>&1); then
+        -module-name program program.swift "$NATIVE_SHIM" "$NATIVE_DRIVER" -o PaperPlaneNative.app/PaperPlaneNative > build.log 2>&1); then
         cp "$staging/build.log" "$COMPARE_RESULTS/build-failure-$(basename "$program" .swift).log"
         rm -rf "$staging"
         return 1
     fi
-    write_info_plist "$staging/DUINative.app/Info.plist"
-    sed -i '' -e "s/<string>DUIHost<\/string>/<string>DUINative<\/string>/g" -e "s/$BUNDLE_ID/$NATIVE_BUNDLE_ID/" "$staging/DUINative.app/Info.plist"
-    codesign --force --sign - "$staging/DUINative.app" >/dev/null 2>&1
+    write_info_plist "$staging/PaperPlaneNative.app/Info.plist"
+    sed -i '' -e "s/<string>PaperPlaneHost<\/string>/<string>PaperPlaneNative<\/string>/g" -e "s/$BUNDLE_ID/$NATIVE_BUNDLE_ID/" "$staging/PaperPlaneNative.app/Info.plist"
+    codesign --force --sign - "$staging/PaperPlaneNative.app" >/dev/null 2>&1
     rm -rf "$directory"
     mv "$staging" "$directory"
 }
@@ -92,7 +92,7 @@ settled_screenshot() {
     while [ "$tries" -lt 20 ]; do
         sleep 0.25
         simctl io "$DEVICE" screenshot "$target" >/dev/null 2>&1
-        if "$DUI" compare-images "$previous" "$target" 0 >/dev/null 2>&1; then
+        if "$PAPERPLANE" compare-images "$previous" "$target" 0 >/dev/null 2>&1; then
             break
         fi
         mv "$target" "$previous"
@@ -110,7 +110,7 @@ capture_frames() {
     rm -rf "$results" "$output"
     mkdir -p "$output" "$results"
     (
-        export SIMCTL_CHILD_DUI_STEPS="$steps" SIMCTL_CHILD_DUI_RESULTS=results/compare
+        export SIMCTL_CHILD_PAPER_PLANE_STEPS="$steps" SIMCTL_CHILD_PAPER_PLANE_RESULTS=results/compare
         for assignment in "$@"; do
             export "${assignment?}"
         done
@@ -153,7 +153,7 @@ native_frames() {
         return 0
     fi
     build_native_app "$REPO_ROOT/$file" "$directory" || return 1
-    simctl install "$DEVICE" "$directory/DUINative.app" || return 1
+    simctl install "$DEVICE" "$directory/PaperPlaneNative.app" || return 1
     capture_frames "$NATIVE_BUNDLE_ID" "$results" "$steps"
     if is_complete_capture "$results"; then
         touch "$results/complete"
@@ -176,8 +176,8 @@ engine_frames() {
     data=$(container_of "$BUNDLE_ID")
     mkdir -p "$data/Documents/programs"
     cp "$REPO_ROOT/$file" "$data/Documents/programs/compare.swift"
-    capture_frames "$BUNDLE_ID" "$output" "$steps" SIMCTL_CHILD_DUI_MODE=view SIMCTL_CHILD_DUI_PROGRAM=programs/compare.swift \
-        SIMCTL_CHILD_DUI_LAZY_ROW_TURNS="${DUI_IOS_LAZY_ROW_TURNS:-$turns}"
+    capture_frames "$BUNDLE_ID" "$output" "$steps" SIMCTL_CHILD_PAPER_PLANE_MODE=view SIMCTL_CHILD_PAPER_PLANE_PROGRAM=programs/compare.swift \
+        SIMCTL_CHILD_PAPER_PLANE_LAZY_ROW_TURNS="${PAPER_PLANE_IOS_LAZY_ROW_TURNS:-$turns}"
 }
 
 readonly GLASS_NOISE_PIXELS=16
@@ -232,7 +232,7 @@ compare_program() {
     fi
     local frame=0 verdict noise=""
     while [ "$frame" -lt "$native_count" ] && [ "$frame" -lt "$engine_count" ]; do
-        if ! verdict=$("$DUI" compare-images "$native/$frame.png" "$engine/$frame.png" 0 2>&1); then
+        if ! verdict=$("$PAPERPLANE" compare-images "$native/$frame.png" "$engine/$frame.png" 0 2>&1); then
             if is_glass_noise "$verdict"; then
                 noise="$noise frame $frame: $verdict;"
             elif is_in_noise_band "$verdict" "$frame" "$bands"; then
@@ -269,7 +269,7 @@ compare_with_swiftc() {
         bands=$(plutil -extract "$index.noiseBands" json -o - "$COMPARED_LIST" 2>/dev/null || echo "[]")
         turns=$(plutil -extract "$index.lazyRowTurns" raw -o - "$COMPARED_LIST" 2>/dev/null || echo standard)
         index=$((index + 1))
-        if [ -n "${DUI_IOS_ONLY:-}" ] && ! echo "$file" | grep -qE "$(echo "$DUI_IOS_ONLY" | tr ',' '|')"; then
+        if [ -n "${PAPER_PLANE_IOS_ONLY:-}" ] && ! echo "$file" | grep -qE "$(echo "$PAPER_PLANE_IOS_ONLY" | tr ',' '|')"; then
             continue
         fi
         compare_program "$file" "$steps" "$environment" "$bands" "$turns"

@@ -114,14 +114,14 @@ struct ContentView: View {
     (formattingShapes, TrapReason.stepLimitExceeded),
 ])
 func hostileShapesStopInBoundedTime(source: String, reason: TrapReason) async throws {
-    let directory = FileManager.default.temporaryDirectory.appending(path: "dui-shape-\(UUID().uuidString)")
+    let directory = FileManager.default.temporaryDirectory.appending(path: "paperplane-shape-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let program = directory.appending(path: "program.swift")
     let image = directory.appending(path: "program.png")
     try source.write(to: program, atomically: true, encoding: .utf8)
     let start = ContinuousClock.now
-    let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["render", program.path, image.path], timeout: 40)
+    let output = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["render", program.path, image.path], timeout: 40)
     #expect(ContinuousClock.now - start < .seconds(20))
     #expect(output.exit == .exited(1), "\(output.exit) \(output.stderrText)")
     #expect(output.stderrText.contains(reason.message), "\(output.stderrText)")

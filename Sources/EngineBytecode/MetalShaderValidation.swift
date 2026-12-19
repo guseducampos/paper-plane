@@ -101,7 +101,7 @@ public enum MetalShaderValidator {
                         alternative: "use bounded 'for (int i = 0; i < N; i++)' loops and pure float/vector math"
                     ))
                 }
-                if name.hasPrefix("dui_") || name.hasPrefix("__") {
+                if name.hasPrefix("paperplane_") || name.hasPrefix("__") {
                     return .failure(MetalShaderValidationError(
                         item: "reserved identifier '\(name)' in Metal shader",
                         alternative: "use ordinary local variable names"

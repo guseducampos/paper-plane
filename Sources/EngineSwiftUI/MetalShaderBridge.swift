@@ -329,8 +329,8 @@ private final class MetalShaderEngine {
         } catch {
             return .failed("Metal compile error: \(error.localizedDescription)")
         }
-        guard let vertexFunction = library.makeFunction(name: "dui_fullscreen_vertex"),
-              let fragmentFunction = library.makeFunction(name: "dui_fullscreen_fragment") else {
+        guard let vertexFunction = library.makeFunction(name: "paperplane_fullscreen_vertex"),
+              let fragmentFunction = library.makeFunction(name: "paperplane_fullscreen_fragment") else {
             return .failed("Metal shader entry functions could not be loaded.")
         }
         let desc = MTLRenderPipelineDescriptor()
@@ -350,28 +350,28 @@ private final class MetalShaderEngine {
         #include <metal_stdlib>
         using namespace metal;
 
-        struct DUIShaderUniforms {
+        struct PaperPlaneShaderUniforms {
             float4 header;
             float4 meta;
             float4 params0;
             float4 params1;
         };
 
-        struct DUIVertexOut {
+        struct PaperPlaneVertexOut {
             float4 position [[position]];
             float2 uv;
         };
 
-        vertex DUIVertexOut dui_fullscreen_vertex(uint vid [[vertex_id]]) {
+        vertex PaperPlaneVertexOut paperplane_fullscreen_vertex(uint vid [[vertex_id]]) {
             float2 pos[3] = { float2(-1.0, -1.0), float2(3.0, -1.0), float2(-1.0, 3.0) };
             float2 uvs[3] = { float2(0.0, 1.0), float2(2.0, 1.0), float2(0.0, -1.0) };
-            DUIVertexOut out;
+            PaperPlaneVertexOut out;
             out.position = float4(pos[vid], 0.0, 1.0);
             out.uv = uvs[vid];
             return out;
         }
 
-        inline float4 dui_user_shade(
+        inline float4 paperplane_user_shade(
             float2 uv,
             float2 fragCoord,
             float2 size,
@@ -384,16 +384,16 @@ private final class MetalShaderEngine {
         \(body)
         }
 
-        fragment float4 dui_fullscreen_fragment(
-            DUIVertexOut in [[stage_in]],
-            constant DUIShaderUniforms &u [[buffer(0)]]
+        fragment float4 paperplane_fullscreen_fragment(
+            PaperPlaneVertexOut in [[stage_in]],
+            constant PaperPlaneShaderUniforms &u [[buffer(0)]]
         ) {
             float2 safeSize = max(u.header.xy, float2(1.0, 1.0));
             float2 uv = clamp(in.uv, 0.0, 1.0);
             float2 fragCoord = uv * safeSize;
             float2 touch = u.header.zw;
             float2 touchUV = clamp(touch / safeSize, 0.0, 1.0);
-            float4 col = dui_user_shade(
+            float4 col = paperplane_user_shade(
                 uv, fragCoord, safeSize, touch, touchUV, u.meta.x,
                 u.params0.x, u.params0.y, u.params0.z, u.params0.w,
                 u.params1.x, u.params1.y, u.params1.z, u.params1.w

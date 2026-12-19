@@ -9,7 +9,7 @@ readonly EXAMPLE_SCREENSHOTS="$REPO_ROOT/Examples/screenshots/ios"
 readonly SAMPLE_LIST="$REPO_ROOT/Scripts/ios-programs/sample.txt"
 readonly MACOS_ONLY_LIST="$REPO_ROOT/Scripts/ios-programs/macos-only.txt"
 readonly EXTREME_LIST="$REPO_ROOT/Scripts/ios-programs/extreme.txt"
-readonly DUI="$REPO_ROOT/.build/release/dui"
+readonly PAPERPLANE="$REPO_ROOT/.build/release/paperplane"
 failures=0
 
 flat_name() {
@@ -26,20 +26,20 @@ location_fixture() {
 }
 
 macos_reference() {
-    deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
+    deadline 900 swift build --package-path "$REPO_ROOT" -c release --product paperplane >&2
     mkdir -p "$RESULTS/macos"
     local file name status
     while IFS= read -r file; do
         name=$(flat_name "$file")
         status=0
-        (cd "$REPO_ROOT" && DUI_LOCATION=$(location_fixture "${file#Conformance/}") deadline 60 "$DUI" run "$file" > "$RESULTS/macos/$name.out" 2> "$RESULTS/macos/$name.err") || status=$?
+        (cd "$REPO_ROOT" && PAPER_PLANE_LOCATION=$(location_fixture "${file#Conformance/}") deadline 60 "$PAPERPLANE" run "$file" > "$RESULTS/macos/$name.out" 2> "$RESULTS/macos/$name.err") || status=$?
         echo "$status" > "$RESULTS/macos/$name.status"
     done < "$RESULTS/accepted.txt"
 }
 
 check_for_ios() {
     local file=$1 name=$2
-    if ! (cd "$REPO_ROOT" && deadline 60 "$DUI" check "$file" --platform ios > "$RESULTS/check/$name.txt" 2>&1); then
+    if ! (cd "$REPO_ROOT" && deadline 60 "$PAPERPLANE" check "$file" --platform ios > "$RESULTS/check/$name.txt" 2>&1); then
         note_failure "$file does not validate for iOS: $(head -3 "$RESULTS/check/$name.txt" | tr '\n' ' ')"
         return 1
     fi
@@ -48,7 +48,7 @@ check_for_ios() {
 check_rejected_for_ios() {
     local file=$1 name
     name=$(flat_name "$file")
-    if (cd "$REPO_ROOT" && deadline 60 "$DUI" check "$file" --platform ios > "$RESULTS/check/$name.txt" 2>&1); then
+    if (cd "$REPO_ROOT" && deadline 60 "$PAPERPLANE" check "$file" --platform ios > "$RESULTS/check/$name.txt" 2>&1); then
         note_failure "$file uses macOS-only APIs but validates for iOS"
     elif ! grep -q 'unavailableOnPlatform' "$RESULTS/check/$name.txt"; then
         note_failure "$file is rejected for iOS without unavailableOnPlatform: $(head -1 "$RESULTS/check/$name.txt")"
@@ -175,7 +175,7 @@ start_device() {
 }
 
 check_sample_and_examples() {
-    deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
+    deadline 900 swift build --package-path "$REPO_ROOT" -c release --product paperplane >&2
     while IFS= read -r file; do check_for_ios "$file" "$(flat_name "$file")" || true; done < "$SAMPLE_LIST"
     while IFS= read -r file; do check_rejected_for_ios "$file"; done < "$MACOS_ONLY_LIST"
     for file in "$REPO_ROOT"/Examples/ios/*.swift; do
@@ -227,7 +227,7 @@ compare_host_resources() {
         hosted="$RESULTS/resources/hosted/$name"
         if [ ! -s "$bare/0.png" ] || [ ! -s "$hosted/0.png" ]; then
             note_failure "host resources, $name: no first frame; see $RESULTS/resources"
-        elif ! verdict=$("$DUI" compare-images "$bare/0.png" "$hosted/0.png" 0 2>&1); then
+        elif ! verdict=$("$PAPERPLANE" compare-images "$bare/0.png" "$hosted/0.png" 0 2>&1); then
             note_failure "host resources, $name: the host's resources changed the drawing: $verdict"
         elif [ "$(sort "$bare/output.txt")" != "$(sort "$hosted/output.txt")" ]; then
             note_failure "host resources, $name: the host's resources changed the output; see $RESULTS/resources"
@@ -273,13 +273,13 @@ case "${1:-all}" in
         ;;
     resources)
         prepare_results
-        deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
+        deadline 900 swift build --package-path "$REPO_ROOT" -c release --product paperplane >&2
         start_device
         compare_host_resources
         finish_slice
         ;;
     compare)
-        deadline 900 swift build --package-path "$REPO_ROOT" -c release --product dui >&2
+        deadline 900 swift build --package-path "$REPO_ROOT" -c release --product paperplane >&2
         start_device
         compare_with_swiftc
         check_links_stay_in_the_program

@@ -2,15 +2,15 @@
 
 Eleven standalone single-file apps that rebuild recognizable screens of well-known SwiftUI apps, Apple samples, and interactive visualizations. All code and data are original.
 
-Run or validate any example with `dui`:
+Run or validate any example with `paperplane`:
 
 ```sh
 swift build -c release
-.build/release/dui render Examples/timeline.swift timeline.png --live
-.build/release/dui check Examples/weather.swift --allow-host api.open-meteo.com
+.build/release/paperplane render Examples/timeline.swift timeline.png --live
+.build/release/paperplane check Examples/weather.swift --allow-host api.open-meteo.com
 ```
 
-A host app embeds an example with `ProgramSession` and `ProgramView`. The three apps that fetch over the network require explicit host grants via `NetworkPolicy(allowedHosts:)` (or `--allow-host` in `dui`). Without a grant, each shows its own error state, verified by `Tests/EngineTests/ExamplesTests.swift` and captured in `screenshots/*-host-not-allowed.png`.
+A host app embeds an example with `ProgramSession` and `ProgramView`. The three apps that fetch over the network require explicit host grants via `NetworkPolicy(allowedHosts:)` (or `--allow-host` in `paperplane`). Without a grant, each shows its own error state, verified by `Tests/EngineTests/ExamplesTests.swift` and captured in `screenshots/*-host-not-allowed.png`.
 
 ## Apps
 
@@ -28,18 +28,18 @@ A host app embeds an example with `ProgramSession` and `ProgramView`. The three 
 | `expenses.swift` | Expense tracker | none | Budget `Gauge`, `Dictionary(grouping:)` totals in a `SectorMark` donut chart, add form, settings tab |
 | `seven-speed-bike.swift` | Interactive 7-speed bike explorer | none | Vector `Canvas` bike with explode slider, subsystem isolation, spinning crank/spokes (`Timer.publish`), braking, hill power model, and 7-gear chart |
 
-Screenshots of each app's first screen are in `screenshots/` (macOS, rendered with `dui render --live`) and `screenshots/ios/` (iOS simulator, rendered by `Scripts/test-ios.sh`).
+Screenshots of each app's first screen are in `screenshots/` (macOS, rendered with `paperplane render --live`) and `screenshots/ios/` (iOS simulator, rendered by `Scripts/test-ios.sh`).
 
 ## macOS & iOS Coverage
 
-- **Unchanged first drafts:** All 10 macOS first-draft apps in `Examples/first-drafts/` and all 10 iPhone first-draft apps in `Examples/ios/first-drafts/` pass `dui check` unchanged (`10/10` on macOS, `10/10` on iOS).
+- **Unchanged first drafts:** All 10 macOS first-draft apps in `Examples/first-drafts/` and all 10 iPhone first-draft apps in `Examples/ios/first-drafts/` pass `paperplane check` unchanged (`10/10` on macOS, `10/10` on iOS).
 - **40-app prototype census:** `Scripts/census.sh [macos|ios]` checks 40 additional SwiftUI prototypes in `Examples/census/`, passing `32/40` on macOS and `37/40` on iOS (the remaining rejections are deliberate platform or safety limits such as `ColorPicker` and iOS-only APIs on macOS).
 - **iOS simulator verification:**
   ```sh
   Scripts/run-ios.sh Examples/ios/timeline.swift timeline.png
-  .build/release/dui check Examples/ios/first-drafts/landmarks.swift --platform ios
+  .build/release/paperplane check Examples/ios/first-drafts/landmarks.swift --platform ios
   ```
-  `Scripts/test-ios.sh compare` builds each app in `Scripts/ios-programs/compared.json` with `swiftc` for the iOS simulator, drives both the compiled app and `DUIHost` through `IOSDriver`, and compares stdout and screenshots pixel for pixel (allowing up to 16 pixels of Liquid Glass variance).
+  `Scripts/test-ios.sh compare` builds each app in `Scripts/ios-programs/compared.json` with `swiftc` for the iOS simulator, drives both the compiled app and `PaperPlaneHost` through `IOSDriver`, and compares stdout and screenshots pixel for pixel (allowing up to 16 pixels of Liquid Glass variance).
 
 ## Under the Conformance Harness
 
@@ -49,7 +49,7 @@ Screenshots of each app's first screen are in `screenshots/` (macOS, rendered wi
 
 ## Timings
 
-Release medians on Apple Silicon (`dui bench`). `Cold check` includes CLI process startup; `Compile` is parse, resolve, and emit.
+Release medians on Apple Silicon (`paperplane bench`). `Cold check` includes CLI process startup; `Compile` is parse, resolve, and emit.
 
 | App | Lines | Cold `check` | Compile | First view | First frame | Press to frame | Longest stall |
 |---|---|---|---|---|---|---|---|
@@ -64,4 +64,4 @@ Release medians on Apple Silicon (`dui bench`). `Cold check` includes CLI proces
 | `repo-browser.swift` (literal) | 201 | 24 ms | 2.98 ms | 0.07 ms | 8.4 ms | 5.7 ms | 35.5 ms |
 | `expenses.swift` | 194 | 20 ms | 3.27 ms | 0.16 ms | 19.8 ms | — | — |
 
-`dui bench` measures the first frame before any `.task` runs, so fetching apps report their loading state first frame. In every app, the engine's own view build stays under `0.4 ms`; frames over `16 ms` reflect SwiftUI/AppKit container layout (split views, tabs, charts, sheets).
+`paperplane bench` measures the first frame before any `.task` runs, so fetching apps report their loading state first frame. In every app, the engine's own view build stays under `0.4 ms`; frames over `16 ms` reflect SwiftUI/AppKit container layout (split views, tabs, charts, sheets).

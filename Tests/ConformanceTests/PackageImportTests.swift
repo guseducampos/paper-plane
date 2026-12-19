@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 private func scratchFolder(_ label: String) throws -> URL {
-    let folder = FileManager.default.temporaryDirectory.appending(path: "dui-add-\(label)-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let folder = FileManager.default.temporaryDirectory.appending(path: "paperplane-add-\(label)-\(UUID().uuidString)", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     return folder
 }
@@ -22,7 +22,7 @@ private func swiftPackage(_ manifest: String, files: [String: String]) throws ->
 }
 
 private func add(_ package: URL, into output: URL) async throws -> ProcessOutput {
-    try await ProcessRunner.run(executable: duiExecutable, arguments: ["add", "--spm", package.path, "--output", output.path], timeout: 300)
+    try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["add", "--spm", package.path, "--output", output.path], timeout: 300)
 }
 
 private let kitTarget = """
@@ -42,22 +42,22 @@ private let kitSource = "import SwiftUI\n\npublic let kitName = \"kit\"\n"
 @Suite("Package import", .serialized)
 struct PackageImportTests {
     @MainActor
-    @Test("A package dui add wrote from the DesignKit fixture draws the resources program like a swift build of the fixture")
+    @Test("A package paperplane add wrote from the DesignKit fixture draws the resources program like a swift build of the fixture")
     func importedFixtureMatchesSwiftc() async throws {
         let output = try scratchFolder("designkit")
         let added = try await add(PackageFixtures.root.appending(path: "DesignKit"), into: output)
         #expect(added.exit == .exited(0), "\(added.stderrText)")
-        let package = try DesignSystemPackage(contentsOf: output.appending(path: "DesignKit.duipackage"))
+        let package = try DesignSystemPackage(contentsOf: output.appending(path: "DesignKit.paperplane"))
         #expect(package.manifest.defaultLocalization == "en")
         guard let program = ConformanceLayout.renderedPrograms.first(where: { $0.relativePath == "Rendered/Packages/design-kit-resources.swift" }) else {
-            #expect(ProcessInfo.processInfo.environment["DUI_ONLY"] != nil, "Rendered/Packages/design-kit-resources.swift is missing")
+            #expect(ProcessInfo.processInfo.environment["PAPER_PLANE_ONLY"] != nil, "Rendered/Packages/design-kit-resources.swift is missing")
             return
         }
         let compiled = compileProgram(source: try program.source(), named: PackageFixtures.programFileName, packages: [package])
         try await checkRenderedProgram(program, shape: .processDefault, compiledByEngine: compiled)
     }
 
-    @Test("dui add refuses a package that depends on another package, and writes nothing")
+    @Test("paperplane add refuses a package that depends on another package, and writes nothing")
     func dependenciesAreRefused() async throws {
         let manifest = kitTarget
             .replacingOccurrences(of: "    products: [.library(name: \"Kit\", targets: [\"Kit\"])],", with: "    products: [.library(name: \"Kit\", targets: [\"Kit\"])],\n    dependencies: [.package(path: \"../Other\")],")
@@ -70,7 +70,7 @@ struct PackageImportTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).isEmpty)
     }
 
-    @Test("dui add refuses a target with build settings")
+    @Test("paperplane add refuses a target with build settings")
     func buildSettingsAreRefused() async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\", swiftSettings: [.enableUpcomingFeature(\"ExistentialAny\")])]")
         let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource])
@@ -79,7 +79,7 @@ struct PackageImportTests {
         #expect(added.stderrText.contains("build settings"), "\(added.stderrText)")
     }
 
-    @Test("dui add leaves copied resources out with a warning and keeps processed ones")
+    @Test("paperplane add leaves copied resources out with a warning and keeps processed ones")
     func copiedResourcesAreLeftOut() async throws {
         let manifest = kitTarget
             .replacingOccurrences(of: "    name: \"Kit\",", with: "    name: \"Kit\",\n    defaultLocalization: \"en\",")
@@ -93,12 +93,12 @@ struct PackageImportTests {
         let added = try await add(package, into: output)
         #expect(added.exit == .exited(0), "\(added.stderrText)")
         #expect(added.stderrText.contains("copied resource"), "\(added.stderrText)")
-        let imported = try DesignSystemPackage(contentsOf: output.appending(path: "Kit.duipackage"))
+        let imported = try DesignSystemPackage(contentsOf: output.appending(path: "Kit.paperplane"))
         #expect(imported.resources.moduleNames == ["Kit"])
-        #expect(!FileManager.default.fileExists(atPath: output.appending(path: "Kit.duipackage/Modules/Kit/Resources/Data/config.json").path))
+        #expect(!FileManager.default.fileExists(atPath: output.appending(path: "Kit.paperplane/Modules/Kit/Resources/Data/config.json").path))
     }
 
-    @Test("dui add refuses a package the engine cannot compile, and writes nothing")
+    @Test("paperplane add refuses a package the engine cannot compile, and writes nothing")
     func uncompilablePackagesAreRefused() async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
         let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": "import SwiftUI\n\npublic actor Store {}\n"])
@@ -107,15 +107,15 @@ struct PackageImportTests {
         let added = try await add(package, into: output)
         #expect(added.exit == .exited(1))
         #expect(added.stderrText.contains("Kit/Kit/Kit.swift:3"), "\(added.stderrText)")
-        #expect(try FileManager.default.contentsOfDirectory(atPath: scratch.path).isEmpty, "the folders dui add created stayed")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: scratch.path).isEmpty, "the folders paperplane add created stayed")
     }
 
-    @Test("dui add will not replace a folder it did not write")
+    @Test("paperplane add will not replace a folder it did not write")
     func foreignFoldersAreKept() async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
         let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource])
         let output = try scratchFolder("foreign")
-        let foreign = output.appending(path: "Kit.duipackage/notes.txt")
+        let foreign = output.appending(path: "Kit.paperplane/notes.txt")
         try FileManager.default.createDirectory(at: foreign.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("mine".utf8).write(to: foreign)
         let added = try await add(package, into: output)
@@ -123,7 +123,7 @@ struct PackageImportTests {
         #expect(FileManager.default.fileExists(atPath: foreign.path))
     }
 
-    @Test("dui add refuses localized resources without a default localization, as SwiftPM does")
+    @Test("paperplane add refuses localized resources without a default localization, as SwiftPM does")
     func localizedResourcesNeedADefaultLocalization() async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\", resources: [.process(\"Strings\")])]")
         let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource, "Sources/Kit/Strings/en.lproj/Localizable.strings": "\"kit\" = \"Kit\";\n"])
@@ -132,18 +132,18 @@ struct PackageImportTests {
         #expect(added.stderrText.contains("defaultLocalization"), "\(added.stderrText)")
     }
 
-    @Test("dui add copies only the files a target's sources list names")
+    @Test("paperplane add copies only the files a target's sources list names")
     func aSourcesListLimitsTheModule() async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\", sources: [\"Kit.swift\"])]")
         let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource, "Sources/Kit/Draft.swift": "public let draftName = \"draft\"\n"])
         let output = try scratchFolder("sources")
         let added = try await add(package, into: output)
         #expect(added.exit == .exited(0), "\(added.stderrText)")
-        let imported = try DesignSystemPackage(contentsOf: output.appending(path: "Kit.duipackage"))
+        let imported = try DesignSystemPackage(contentsOf: output.appending(path: "Kit.paperplane"))
         #expect(imported.files.map(\.name) == ["Kit/Kit/Kit.swift"])
     }
 
-    @Test("dui add refuses a target folder that is a symbolic link out of the package")
+    @Test("paperplane add refuses a target folder that is a symbolic link out of the package")
     func aLinkedTargetFolderIsRefused() async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
         let package = try swiftPackage(manifest, files: [:])
@@ -159,7 +159,7 @@ struct PackageImportTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).isEmpty)
     }
 
-    @Test("dui add refuses a package in the Swift 5 language mode")
+    @Test("paperplane add refuses a package in the Swift 5 language mode")
     func swiftFiveModeIsRefused() async throws {
         let manifest = kitTarget
             .replacingOccurrences(of: "swift-tools-version: 6.4", with: "swift-tools-version: 5.9")
@@ -171,7 +171,7 @@ struct PackageImportTests {
         #expect(added.stderrText.contains("Swift 6 language mode"), "\(added.stderrText)")
     }
 
-    @Test("dui add replaces a package it wrote earlier, and dui run uses it through --package")
+    @Test("paperplane add replaces a package it wrote earlier, and paperplane run uses it through --package")
     func anEarlierPackageIsReplacedAndRuns() async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
         let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource])
@@ -181,12 +181,12 @@ struct PackageImportTests {
         #expect(try await add(package, into: output).exit == .exited(0))
         let program = output.appending(path: "main.swift")
         try Data("import Kit\nprint(kitName)\n".utf8).write(to: program)
-        let run = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path, "--package", output.appending(path: "Kit.duipackage").path], timeout: 60)
+        let run = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["run", program.path, "--package", output.appending(path: "Kit.paperplane").path], timeout: 60)
         #expect(String(decoding: run.stdout, as: UTF8.self) == "kit two\n", "\(run.stderrText)")
-        #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).sorted() == ["Kit.duipackage", "main.swift"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: output.path).sorted() == ["Kit.paperplane", "main.swift"])
     }
 
-    @Test("dui add refuses a package that declares no macOS platform, and creates no output folder")
+    @Test("paperplane add refuses a package that declares no macOS platform, and creates no output folder")
     func aMissingPlatformIsRefused() async throws {
         let manifest = kitTarget
             .replacingOccurrences(of: "    platforms: [.macOS(.v26)],\n", with: "")
@@ -199,7 +199,7 @@ struct PackageImportTests {
         #expect(!FileManager.default.fileExists(atPath: output.path))
     }
 
-    @Test("dui add reads an explicit Swift language mode", arguments: [(".v6", true), (".v5", false)])
+    @Test("paperplane add reads an explicit Swift language mode", arguments: [(".v6", true), (".v5", false)])
     func explicitLanguageModes(mode: String, accepted: Bool) async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")],\n    swiftLanguageModes: [\(mode)]")
         let package = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": kitSource])
@@ -208,7 +208,7 @@ struct PackageImportTests {
         #expect(accepted || added.stderrText.contains("Swift 6 language mode"), "\(added.stderrText)")
     }
 
-    @Test("dui add refuses localized resources copied with .copy")
+    @Test("paperplane add refuses localized resources copied with .copy")
     func copiedLocalizationsAreRefused() async throws {
         let manifest = kitTarget
             .replacingOccurrences(of: "    name: \"Kit\",", with: "    name: \"Kit\",\n    defaultLocalization: \"en\",")
@@ -219,7 +219,7 @@ struct PackageImportTests {
         #expect(added.stderrText.contains(".copy"), "\(added.stderrText)")
     }
 
-    @Test("dui add looks for a target in the package's first predefined source folder, as SwiftPM does")
+    @Test("paperplane add looks for a target in the package's first predefined source folder, as SwiftPM does")
     func theFirstSourceFolderOfThePackageIsUsed() async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\"), .target(name: \"Other\")]")
         let package = try swiftPackage(manifest, files: ["Sources/Other/Other.swift": "public let other = 1\n", "src/Kit/Kit.swift": kitSource])
@@ -232,8 +232,8 @@ struct PackageImportTests {
         #expect(srcAdded.exit == .exited(0), "\(srcAdded.stderrText)")
     }
 
-    @Test("dui run refuses two packages that declare one module")
-    func duiRunRefusesRepeatedModules() async throws {
+    @Test("paperplane run refuses two packages that declare one module")
+    func paperplaneRunRefusesRepeatedModules() async throws {
         let manifest = kitTarget.replacingOccurrences(of: "TARGETS", with: "targets: [.target(name: \"Kit\")]")
         let first = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": "public let one = 1\n"])
         let second = try swiftPackage(manifest, files: ["Sources/Kit/Kit.swift": "public let two = 2\n"])
@@ -243,15 +243,15 @@ struct PackageImportTests {
         #expect(try await add(second, into: secondOutput).exit == .exited(0))
         let program = firstOutput.appending(path: "main.swift")
         try Data("import Kit\nprint(one, two)\n".utf8).write(to: program)
-        let packages = [firstOutput, secondOutput].flatMap { ["--package", $0.appending(path: "Kit.duipackage").path] }
-        let run = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path] + packages, timeout: 60)
+        let packages = [firstOutput, secondOutput].flatMap { ["--package", $0.appending(path: "Kit.paperplane").path] }
+        let run = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["run", program.path] + packages, timeout: 60)
         #expect(run.exit != .exited(0))
         #expect(run.stdout.isEmpty)
         #expect(run.stderrText.contains("given twice"), "\(run.stderrText)")
         let module = secondOutput.appending(path: "Kit", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: module, withIntermediateDirectories: true)
         try Data("public let two = 2\n".utf8).write(to: module.appending(path: "Kit.swift"))
-        let mixed = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path, "--package", firstOutput.appending(path: "Kit.duipackage").path, "--module", module.path], timeout: 60)
+        let mixed = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["run", program.path, "--package", firstOutput.appending(path: "Kit.paperplane").path, "--module", module.path], timeout: 60)
         #expect(mixed.exit != .exited(0))
         #expect(mixed.stderrText.contains("given twice"), "\(mixed.stderrText)")
     }

@@ -201,7 +201,7 @@ struct PackageResourceHostileTests {
         let cache = root.deletingLastPathComponent().appending(path: "cache", directoryHint: .isDirectory)
         let first = try loadModuleResources(module: "Kit", from: root, cacheRoot: cache).resources.bundleDirectory
         try FileManager.default.removeItem(at: first.appending(path: "Contents/Resources"))
-        try FileManager.default.removeItem(at: first.appending(path: "Contents/DynamicUI-complete"))
+        try FileManager.default.removeItem(at: first.appending(path: "Contents/PaperPlane-complete"))
         let second = try loadModuleResources(module: "Kit", from: root, cacheRoot: cache).resources.bundleDirectory
         #expect(Bundle(url: second)?.localizedString(forKey: "k", value: nil, table: nil) == "value")
         #expect(second == first)

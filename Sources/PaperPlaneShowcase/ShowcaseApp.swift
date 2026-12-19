@@ -1,11 +1,11 @@
-import DynamicUI
+import PaperPlane
 import SwiftUI
 #if canImport(AppKit)
 import AppKit
 #endif
 
 @main
-struct DUIShowcaseApp: App {
+struct PaperPlaneShowcaseApp: App {
     @StateObject private var host = ShowcaseHost()
     private let demos = DemoCatalog.allDemos()
 
@@ -27,7 +27,7 @@ struct DUIShowcaseApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Dynamic UI Showcase") {
+        WindowGroup("Paper Plane Showcase") {
             #if os(iOS)
             IOSShowcaseRootView(host: host, demos: demos)
             #else
@@ -93,7 +93,7 @@ struct MacShowcaseRootView: View {
                 ContentUnavailableView(
                     "Select a Demo",
                     systemImage: "sparkles.rectangle.stack",
-                    description: Text("Pick an app from the sidebar to run it live in the Dynamic UI interpreter.")
+                    description: Text("Pick an app from the sidebar to run it live in the Paper Plane interpreter.")
                 )
             }
         }
@@ -190,7 +190,7 @@ struct IOSShowcaseRootView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Dynamic UI")
+            .navigationTitle("Paper Plane")
             .searchable(text: $searchText, prompt: "Filter demos...")
             .navigationDestination(for: ShowcaseDemo.self) { demo in
                 IOSDemoDetailView(host: host, demo: demo)

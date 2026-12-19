@@ -13,7 +13,7 @@ let syntaxModules = [
     "_SwiftSyntaxCShims",
 ]
 
-let usesVendoredFrameworks = ProcessInfo.processInfo.environment["DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS"] != nil
+let usesVendoredFrameworks = ProcessInfo.processInfo.environment["PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS"] != nil
 
 let syntaxDependencies: [Target.Dependency] = usesVendoredFrameworks
     ? syntaxModules.map { .byName(name: $0) }
@@ -37,13 +37,13 @@ let recordsSDKVersion: [LinkerSetting] = [
 ]
 
 let package = Package(
-    name: "DynamicUI",
+    name: "PaperPlane",
     platforms: [.macOS(minimumMacOSVersion), .iOS(minimumIOSVersion)],
     products: [
         .library(name: "Engine", targets: ["Engine"]),
-        .library(name: "DynamicUI", targets: ["DynamicUI"]),
-        .executable(name: "dui", targets: ["dui"]),
-        .executable(name: "DUIShowcase", targets: ["DUIShowcase"]),
+        .library(name: "PaperPlane", targets: ["PaperPlane"]),
+        .executable(name: "paperplane", targets: ["PaperPlaneCLI"]),
+        .executable(name: "PaperPlaneShowcase", targets: ["PaperPlaneShowcase"]),
     ],
     dependencies: usesVendoredFrameworks
         ? []
@@ -62,30 +62,30 @@ let package = Package(
             exclude: documentation("Engine")
         ),
         .target(name: "EngineSwiftUI", dependencies: ["EngineVM"], exclude: documentation("EngineSwiftUI")),
-        .target(name: "DynamicUI", dependencies: ["Engine", "EngineSwiftUI"], exclude: documentation("DynamicUI")),
+        .target(name: "PaperPlane", dependencies: ["Engine", "EngineSwiftUI"], exclude: documentation("PaperPlane")),
         .target(name: "BindingGenerator", dependencies: syntaxDependencies, exclude: documentation("BindingGenerator")),
         .executableTarget(name: "bindgen", dependencies: ["BindingGenerator"], exclude: documentation("bindgen")),
         .target(name: "ViewSnapshot", exclude: documentation("ViewSnapshot")),
-        .target(name: "EngineHarness", dependencies: ["DynamicUI", "Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation("EngineHarness")),
+        .target(name: "EngineHarness", dependencies: ["PaperPlane", "Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation("EngineHarness")),
         .executableTarget(
-            name: "dui",
+            name: "PaperPlaneCLI",
             dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot"],
-            exclude: documentation("dui"),
+            exclude: documentation("PaperPlaneCLI"),
             linkerSettings: recordsSDKVersion
         ),
         .target(name: "IOSDriver", exclude: documentation("IOSDriver")),
         .target(name: "Capabilities", exclude: documentation("Capabilities")),
-        .executableTarget(name: "DUIHost", dependencies: ["DynamicUI", "IOSDriver"], exclude: documentation("DUIHost")),
+        .executableTarget(name: "PaperPlaneHost", dependencies: ["PaperPlane", "IOSDriver"], exclude: documentation("PaperPlaneHost")),
         .executableTarget(
-            name: "DUIShowcase",
-            dependencies: ["DynamicUI"],
-            exclude: documentation("DUIShowcase"),
+            name: "PaperPlaneShowcase",
+            dependencies: ["PaperPlane"],
+            exclude: documentation("PaperPlaneShowcase"),
             linkerSettings: recordsSDKVersion
         ),
         .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation("BindingGeneratorTests")),
         .target(name: "TestBootstrap", path: "Tests/TestBootstrap", exclude: documentation("TestBootstrap")),
-        .testTarget(name: "EngineTests", dependencies: ["DynamicUI", "Engine", "EngineBytecode", "EngineVM", "EngineHarness", "EngineSwiftUI", "ViewSnapshot", "Capabilities", "TestBootstrap"], exclude: documentation("EngineTests")),
-        .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator", "dui", "TestBootstrap"], exclude: documentation("ConformanceTests")),
+        .testTarget(name: "EngineTests", dependencies: ["PaperPlane", "Engine", "EngineBytecode", "EngineVM", "EngineHarness", "EngineSwiftUI", "ViewSnapshot", "Capabilities", "TestBootstrap"], exclude: documentation("EngineTests")),
+        .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator", "PaperPlaneCLI", "TestBootstrap"], exclude: documentation("ConformanceTests")),
     ],
     swiftLanguageModes: [.v6]
 )

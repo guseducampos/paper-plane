@@ -282,7 +282,7 @@ struct HostCapabilityTests {
         }
 
         let tempDir = FileManager.default.temporaryDirectory
-            .appending(path: "dui-host-cap-parity-\(UUID().uuidString)")
+            .appending(path: "paperplane-host-cap-parity-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -334,8 +334,8 @@ struct HostCapabilityTests {
             let proc = Process()
             proc.executableURL = binary
             var fullEnv = ProcessInfo.processInfo.environment
-            fullEnv.removeValue(forKey: "DUI_HOST_DATA_FIXTURE")
-            fullEnv.removeValue(forKey: "DUI_HOST_FIXTURE")
+            fullEnv.removeValue(forKey: "PAPER_PLANE_HOST_DATA_FIXTURE")
+            fullEnv.removeValue(forKey: "PAPER_PLANE_HOST_FIXTURE")
             for (k, v) in env { fullEnv[k] = v }
             proc.environment = fullEnv
             let out = Pipe()
@@ -347,8 +347,8 @@ struct HostCapabilityTests {
         }
 
         let swiftcGranted = try runBinary(env: [
-            "DUI_HOST_DATA_FIXTURE": fixtureJSON,
-            "DUI_HOST_FIXTURE": "allow"
+            "PAPER_PLANE_HOST_DATA_FIXTURE": fixtureJSON,
+            "PAPER_PLANE_HOST_FIXTURE": "allow"
         ])
         #expect(engineResult.output == swiftcGranted)
 

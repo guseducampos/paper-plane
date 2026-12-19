@@ -7,7 +7,7 @@ if [ $# -lt 1 ]; then
     exit 2
 fi
 
-readonly PROBE_BUNDLE_ID=org.dynamicui.lifecycleprobe
+readonly PROBE_BUNDLE_ID=org.paperplane.lifecycleprobe
 readonly SOURCE="$REPO_ROOT/Benchmarks/experiments/lifecycle-updates/compiled.swift"
 readonly WORK="$IOS_SCRATCH/lifecycle-updates"
 readonly PROBE_APP="$WORK/LifecycleProbe.app"
@@ -25,7 +25,7 @@ build_probe_app() {
         -target "arm64-apple-ios$(minimum_ios)-simulator" -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
         "$SOURCE" -o "$PROBE_APP/LifecycleProbe" >&2
     write_info_plist "$PROBE_APP/Info.plist"
-    sed -i '' -e "s/<string>DUIHost<\/string>/<string>LifecycleProbe<\/string>/g" -e "s/$BUNDLE_ID/$PROBE_BUNDLE_ID/" "$PROBE_APP/Info.plist"
+    sed -i '' -e "s/<string>PaperPlaneHost<\/string>/<string>LifecycleProbe<\/string>/g" -e "s/$BUNDLE_ID/$PROBE_BUNDLE_ID/" "$PROBE_APP/Info.plist"
     codesign --force --sign - "$PROBE_APP" >/dev/null 2>&1
     echo "$key" > "$WORK/key"
 }

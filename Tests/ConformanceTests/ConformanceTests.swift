@@ -127,7 +127,7 @@ enum ConformanceLayout {
         return (system.majorVersion, system.minorVersion) >= (parts[0], parts[1])
     }
 
-    static let selection = ProcessInfo.processInfo.environment["DUI_ONLY"].map { $0.split(separator: ",").map(String.init) }
+    static let selection = ProcessInfo.processInfo.environment["PAPER_PLANE_ONLY"].map { $0.split(separator: ",").map(String.init) }
 
     static func isSelected(_ path: String) -> Bool {
         selection?.contains { path.contains($0) } ?? true
@@ -388,7 +388,7 @@ enum ProcessRunner {
 let capabilityModuleNameForSwiftc = "Capabilities"
 
 enum CapabilityStub {
-    static let locationFixtureKey = "DUI_LOCATION_FIXTURE"
+    static let locationFixtureKey = "PAPER_PLANE_LOCATION_FIXTURE"
 
     static func isImported(by source: String) -> Bool {
         source.range(of: #"(?m)^import \#(capabilityModuleNameForSwiftc)\s*$"#, options: .regularExpression) != nil
@@ -881,7 +881,7 @@ let erasedShapeInteractions = Interaction.all.filter {
 
 @Test("The erased-shape subsets keep all six programs each, so a renamed file cannot shrink them")
 func erasedShapeSubsetsKeepTheirPrograms() {
-    guard ProcessInfo.processInfo.environment["DUI_ONLY"] == nil else { return }
+    guard ProcessInfo.processInfo.environment["PAPER_PLANE_ONLY"] == nil else { return }
     #expect(erasedShapeRenderedPrograms.count == 6)
     #expect(erasedShapeInteractions.count == 6)
 }
@@ -1585,13 +1585,13 @@ struct LiveWindowTests {
         try await checkUIBudget(budget)
     }
 
-    @Test("dui time fails on a step with no control", arguments: missingControlSteps)
+    @Test("paperplane time fails on a step with no control", arguments: missingControlSteps)
     func duiTimeFailsOnAMissingControl(steps: String) async throws {
         let source = try String(contentsOf: ConformanceLayout.repositoryRoot.appending(path: "Benchmarks/ui-rows.swift"), encoding: .utf8)
         try await checkDuiTimeFails(source: source, steps: steps, message: "found no control")
     }
 
-    @Test("dui render --live draws a program whose task never ends, and one whose task ends")
+    @Test("paperplane render --live draws a program whose task never ends, and one whose task ends")
     func duiRenderLiveDrawsProgramsWithTasks() async throws {
         try await checkDuiRenderLive(source: tickingProgram, expectsNote: true)
         try await checkDuiRenderLive(source: finishingTaskProgram, expectsNote: false)
@@ -2088,7 +2088,7 @@ struct LiveWindowTests {
         #expect(await live.finish() == LeakReport(liveObjects: 0, liveBytes: 0))
     }
 
-    @Test("dui time fails on a step that changes nothing")
+    @Test("paperplane time fails on a step that changes nothing")
     func duiTimeFailsOnAStepThatChangesNothing() async throws {
         try await checkDuiTimeFails(source: buttonThatChangesNothing, steps: "[0]", message: "changed nothing")
     }
@@ -2176,11 +2176,11 @@ func checkInteractiveProgramInItsOwnProcess(_ interaction: Interaction) async th
     let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps, animates: false, fixture: nil)
     let native = try await NativeRuns.result(of: binary, writing: nil, environment: CapabilityStub.environment(fixture: nil))
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
-    let directory = FileManager.default.temporaryDirectory.appending(path: "dui-steps-\(UUID().uuidString)")
+    let directory = FileManager.default.temporaryDirectory.appending(path: "paperplane-steps-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
-    let engine = try await ProcessRunner.run(executable: duiExecutable, arguments: ["steps", interaction.url.path, json, directory.path], timeout: 120)
-    #expect(engine.exit == .exited(0), "dui steps ended with \(engine.exit): \(engine.stderrText)")
+    let engine = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["steps", interaction.url.path, json, directory.path], timeout: 120)
+    #expect(engine.exit == .exited(0), "paperplane steps ended with \(engine.exit): \(engine.stderrText)")
     for index in 0...interaction.steps.count {
         let expected = try? Data(contentsOf: native.directory.appending(path: "\(index).png"))
         let image = try? Data(contentsOf: directory.appending(path: "\(index).png"))
@@ -2361,7 +2361,7 @@ struct SweepRecord {
     }
 
     var hasPassedForTheseSources: Bool {
-        ProcessInfo.processInfo.environment["DUI_FULL_SWEEP"] == nil && FileManager.default.fileExists(atPath: marker.path)
+        ProcessInfo.processInfo.environment["PAPER_PLANE_FULL_SWEEP"] == nil && FileManager.default.fileExists(atPath: marker.path)
     }
 
     func markPassed() {
@@ -3198,7 +3198,7 @@ func aContainerWithMoreScreensThanItsDepthDraws() {
     ("1,2", "1.0\n", ProgramExit.exited(0)),
 ])
 func duiReadsItsLocationFromTheEnvironment(_ value: String, _ printed: String, _ exit: ProgramExit) async throws {
-    let folder = ConformanceLayout.repositoryRoot.appending(path: ".build/dui-location-programs")
+    let folder = ConformanceLayout.repositoryRoot.appending(path: ".build/paperplane-location-programs")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let program = folder.appending(path: "locate.swift")
     try """
@@ -3210,7 +3210,7 @@ func duiReadsItsLocationFromTheEnvironment(_ value: String, _ printed: String, _
         print(error)
     }
     """.write(to: program, atomically: true, encoding: .utf8)
-    let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path], environment: ["DUI_LOCATION": value], timeout: 60)
+    let output = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["run", program.path], environment: ["PAPER_PLANE_LOCATION": value], timeout: 60)
     #expect(output.exit == exit, "\(output.stderrText)")
     #expect(String(decoding: output.stdout, as: UTF8.self) == printed)
 }
@@ -3222,7 +3222,7 @@ func duiReadsItsLocationFromTheEnvironment(_ value: String, _ printed: String, _
     (["--location", "denied"], "denied\n", ProgramExit.exited(0)),
 ])
 func duiReadsItsLocationFromTheFlag(_ flag: [String], _ printed: String, _ exit: ProgramExit) async throws {
-    let folder = ConformanceLayout.repositoryRoot.appending(path: ".build/dui-location-programs")
+    let folder = ConformanceLayout.repositoryRoot.appending(path: ".build/paperplane-location-programs")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let program = folder.appending(path: "locate-with-a-flag.swift")
     try """
@@ -3234,7 +3234,7 @@ func duiReadsItsLocationFromTheFlag(_ flag: [String], _ printed: String, _ exit:
         print(error)
     }
     """.write(to: program, atomically: true, encoding: .utf8)
-    let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["run", program.path] + flag, timeout: 60)
+    let output = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["run", program.path] + flag, timeout: 60)
     #expect(output.exit == exit, "\(output.stderrText)")
     #expect(String(decoding: output.stdout, as: UTF8.self) == printed)
 }

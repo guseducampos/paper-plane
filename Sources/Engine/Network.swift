@@ -38,7 +38,7 @@ public struct NetworkRefusal: Sendable, Equatable {
 
 public let maximumRecordedRefusals = 100
 private let maximumRecordedURLBytes = 1_024
-public let programUserAgent = "DynamicUI"
+public let programUserAgent = "PaperPlane"
 public let programAcceptLanguage = "en"
 
 struct NetworkLedger {

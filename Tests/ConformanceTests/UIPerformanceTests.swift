@@ -118,9 +118,9 @@ func violations(of budget: UIBudget, engine: UIMeasurement, native: UIMeasuremen
 
 private final class TestBundleMarker {}
 
-let duiExecutable = Bundle(for: TestBundleMarker.self).bundleURL
+let paperplaneExecutable = Bundle(for: TestBundleMarker.self).bundleURL
     .deletingLastPathComponent()
-    .appending(path: "dui")
+    .appending(path: "paperplane")
 
 private func jsonString(_ text: String) -> String {
     (try? JSONEncoder().encode(text)).map { String(decoding: $0, as: UTF8.self) } ?? "\"\""
@@ -189,7 +189,7 @@ func checkUIBudget(_ budget: UIBudget) async throws {
     var bestNative: UIMeasurement?
     for _ in 0..<uiAttempts {
         guard let native = try await measure(binary, arguments: [], stepCount: budget.steps.count, side: "swiftc build"),
-              let engine = try await measure(duiExecutable, arguments: engineArguments, stepCount: budget.steps.count, side: "dui time")
+              let engine = try await measure(paperplaneExecutable, arguments: engineArguments, stepCount: budget.steps.count, side: "paperplane time")
         else { return }
         bestNative = bestNative.map { $0.fastest(with: native) } ?? native
         bestEngine = bestEngine.map { $0.fastest(with: engine) } ?? engine
@@ -241,25 +241,25 @@ func budgetsAllowRatioPlusSlack() {
 let missingControlSteps = ["[-1]", "[99]", "[{\"toggle\": -1, \"to\": true}]", "[{\"type\": 5, \"text\": \"a\"}]"]
 
 func checkDuiTimeFails(source: String, steps: String, message: String) async throws {
-    let directory = FileManager.default.temporaryDirectory.appending(path: "dui-\(UUID().uuidString)")
+    let directory = FileManager.default.temporaryDirectory.appending(path: "paperplane-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let program = directory.appending(path: "program.swift")
     try source.write(to: program, atomically: true, encoding: .utf8)
-    let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["time", program.path, steps], timeout: 120)
+    let output = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["time", program.path, steps], timeout: 120)
     #expect(output.exit == .exited(1), "\(output.stderrText)")
     #expect(output.stderrText.contains(message), "\(output.stderrText)")
 }
 
 func checkDuiRenderLive(source: String, expectsNote: Bool) async throws {
-    let directory = FileManager.default.temporaryDirectory.appending(path: "dui-\(UUID().uuidString)")
+    let directory = FileManager.default.temporaryDirectory.appending(path: "paperplane-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let program = directory.appending(path: "program.swift")
     let image = directory.appending(path: "program.png")
     try source.write(to: program, atomically: true, encoding: .utf8)
     let start = ContinuousClock.now
-    let output = try await ProcessRunner.run(executable: duiExecutable, arguments: ["render", program.path, image.path, "--live"], timeout: 120)
+    let output = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["render", program.path, image.path, "--live"], timeout: 120)
     #expect(output.exit == .exited(0), "\(output.stderrText)")
     #expect(ContinuousClock.now - start < .seconds(20))
     #expect(FileManager.default.fileExists(atPath: image.path))
@@ -917,9 +917,9 @@ func installedSDKVersion() throws -> String {
     return "\(parts.first ?? "0").\(parts.dropFirst().first ?? "0")"
 }
 
-@Test("dui records the installed SDK, so SwiftUI behaves as in swiftc builds")
+@Test("paperplane records the installed SDK, so SwiftUI behaves as in swiftc builds")
 func duiRecordsInstalledSDK() throws {
-    let recorded = recordedSDKVersion(ofExecutable: duiExecutable)
+    let recorded = recordedSDKVersion(ofExecutable: paperplaneExecutable)
     #expect(recorded == (try installedSDKVersion()), "Set macOSSDKVersion in Package.swift to the installed SDK")
 }
 

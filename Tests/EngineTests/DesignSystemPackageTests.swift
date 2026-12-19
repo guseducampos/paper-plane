@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 private func packageFolder(manifest: String, files: [String: String] = [:]) throws -> URL {
-    let root = FileManager.default.temporaryDirectory.appending(path: "duipackage-test-\(UUID().uuidString)/Kit.duipackage", directoryHint: .isDirectory)
+    let root = FileManager.default.temporaryDirectory.appending(path: "paperplane-test-\(UUID().uuidString)/Kit.paperplane", directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     try Data(manifest.utf8).write(to: root.appending(path: "package.json"))
     for (path, content) in files {

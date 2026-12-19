@@ -1,4 +1,4 @@
-import DynamicUI
+import PaperPlane
 import Foundation
 import SwiftUI
 
