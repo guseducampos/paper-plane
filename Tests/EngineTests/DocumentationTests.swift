@@ -7,8 +7,8 @@ private let repositoryRoot = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()
     .standardizedFileURL
 
-private let documentedFolders = ["Sources", "Tests", "Scripts", "Conformance", "Docs", "Benchmarks", "Examples", "Integration", ".claude/skills", ".claude/agents"]
-private let namedRoots = ["Sources", "Tests", "Scripts", "Conformance", "Docs", "Benchmarks", "Examples", "Integration", ".claude"]
+private let documentedFolders = ["Sources", "Tests", "Scripts", "Conformance", "Docs", "Benchmarks", "Examples", "Integration", ".agents/skills", ".claude/agents"]
+private let namedRoots = ["Sources", "Tests", "Scripts", "Conformance", "Docs", "Benchmarks", "Examples", "Integration", ".agents", ".claude"]
 private let foldersOfFetchedOrBuiltFiles: Set<String> = [".build", "vendor"]
 private let pathsMadeByScripts: Set<String> = ["Benchmarks/web/vendor"]
 private let commandsThatBuildThisPackage = ["swift build", "swift run", "swift test"]
@@ -206,10 +206,22 @@ private func scriptsThatBuildWithoutChoosingASwiftSyntaxMode(_ scripts: [String:
     #expect(!files.exists("Docs/Gone.md"))
 }
 
+@Test func sharedSkillsResolveThroughTheCompatibilityLink() throws {
+    let link = repositoryRoot.appending(path: ".claude/skills")
+    let target = try FileManager.default.destinationOfSymbolicLink(atPath: link.path)
+    #expect(target == "../.agents/skills")
+    for skill in ["coding-round", "high-performance-swift"] {
+        let entry = link.appending(path: "\(skill)/SKILL.md")
+        #expect(FileManager.default.isReadableFile(atPath: entry.path))
+    }
+}
+
 @Test func everyMarkdownLinkLeadsToAFileAndHeading() throws {
     let names = try markdownDocuments()
     #expect(names.contains("AGENTS.md"))
-    #expect(names.contains(".claude/skills/coding-round/SKILL.md"))
+    #expect(names.contains(".agents/skills/coding-round/SKILL.md"))
+    #expect(names.contains(".agents/skills/coding-round/references/review.md"))
+    #expect(names.contains(".agents/skills/high-performance-swift/SKILL.md"))
     var documents: [String: MarkdownDocument] = [:]
     for name in names {
         documents[name] = try document(at: name)

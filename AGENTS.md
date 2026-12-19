@@ -79,7 +79,7 @@ Avoid existentials, `Any` and per-instruction allocations on VM hot paths. After
 
 ## Conventions
 
-- Follow the [coding-round skill](.claude/skills/coding-round/SKILL.md) for each round of code changes, including independent read-only review. Commit each meaningful piece of work as it lands.
+- Follow the [coding-round skill](.agents/skills/coding-round/SKILL.md) for code changes. Use independent read-only review for significant changes when available. Commit each meaningful piece of work as it lands.
 - Never write code comments. Use clear names, small functions and structure. Leave existing comments alone unless a change makes them wrong.
 - Update the [architecture overview](Docs/Architecture.md) and each affected target's `<Target>.md` in the same commit when responsibilities, limits or files change. Give new targets a diagram and exclude the document in `Package.swift`. Update references when moving files.
 - Keep this file concise. Put project-wide rules here, workflow steps in the skill, and implementation details, experiments and troubleshooting in the relevant docs. Keep `CLAUDE.md` to its single `@AGENTS.md` import.
@@ -95,5 +95,5 @@ Read the affected target's guide before changing it. Use these starting points f
 | Execution, state, rendering | [VM](Sources/EngineVM/EngineVM.md), [SwiftUI](Sources/EngineSwiftUI/EngineSwiftUI.md), [Accepted differences](Docs/AcceptedDivergences.md) |
 | Host integration, capabilities | [Engine](Sources/Engine/Engine.md), [PaperPlane](Sources/PaperPlane/PaperPlane.md), [Capability contract](Docs/Architecture.md#capabilities) |
 | Generated APIs, design systems | [Binding generator](Sources/BindingGenerator/BindingGenerator.md), [Packages](Docs/Architecture.md#design-system-packages) |
-| Hot paths, speed or memory settings | Follow the [high-performance Swift skill](.claude/skills/high-performance-swift/SKILL.md) and [benchmarks](Benchmarks/Benchmarks.md) |
+| Hot paths, speed or memory settings | Follow the [high-performance Swift skill](.agents/skills/high-performance-swift/SKILL.md) and [benchmarks](Benchmarks/Benchmarks.md) |
 | Test harness and snapshots | [Conformance tests](Tests/ConformanceTests/ConformanceTests.md), [Harness](Sources/EngineHarness/EngineHarness.md), [Snapshots](Sources/ViewSnapshot/ViewSnapshot.md) |
