@@ -46,9 +46,9 @@ jobs:
           key: ${{ steps.frameworks.outputs.cache-primary-key }}
       - name: Build the package and its tests
         env:
-          DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS: "1"
+          PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS: "1"
         run: swift build --build-tests
       - name: Run the engine tests
         env:
-          DYNAMIC_UI_SWIFTSYNTAX_FRAMEWORKS: "1"
+          PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS: "1"
         run: swift test --skip-build --filter EngineTests
