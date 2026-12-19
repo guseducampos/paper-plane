@@ -88,7 +88,10 @@ Paper Plane is an **embeddable Swift package** — an engine you import into you
 - **Throwaway micro-apps on the fly.** Build a workspace or companion app where users conjure small, single-purpose native tools for whatever they're doing right now — a Sunday roast timer, an apartment comparison sheet, a study quiz, a compound-savings slider — use them natively, and fold them away like a paper plane when the moment passes.
 - **Live SwiftUI canvases inside coding agents and dev tools.** Building a Mac code editor, an AI coding agent, or a UI design tool? Embed Paper Plane to preview SwiftUI edits in ~3 ms without invoking `swiftc` or waiting on Xcode Previews — and load a `.paperplane` package so the preview uses a team's actual components, colors, strings, and images.
 - **Visual explainers, calculators, and GPU toys generated at runtime.** Let your app turn a question, a dataset, or an allowlisted API response into something people can actually touch: an exploded mechanical diagram on `Canvas`, a draggable options payoff curve, a 10,000-row searchable feed, or a live Apple Silicon `MetalShaderView`.
-- **Sandboxed extensions and over-the-air screens.** Power user-authored inspector panels, custom widgets, or server-driven screens written in real SwiftUI using your app's own design system — safely contained inside your window with zero network, location, or host access unless you grant it.
+- **Sandboxed extensions and dynamic screens.** Power user-authored inspector panels, custom widgets, or dynamic screens written in real SwiftUI using your app's own design system — safely contained inside your window with zero network, location, or host access unless you grant it.
+
+> [!NOTE]
+> **iOS App Store distribution:** Apple currently prohibits iOS apps distributed on the App Store from downloading and executing interpreted code outside WebKit/JavaScriptCore (App Store Review Guidelines §2.5.2). Today, Paper Plane is best suited for **macOS apps distributed outside the Mac App Store**, **internal/enterprise iOS apps**, and **local or developer-built tools**.
 
 Curious what interpreted single-file apps look like? Browse 11 standalone examples — Weather, Hacker News, Mastodon Timeline, Expenses, Reminders, Food Truck, and more — in [Examples/Examples.md](Examples/Examples.md).
 
