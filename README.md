@@ -357,5 +357,3 @@ Open an issue with the program source, platform, and expected behavior. Pull req
 ## License
 
 Dynamic-UI is available under the [Apache License 2.0](LICENSE).
-
-Created in [T3 Code](https://t3.codes).
