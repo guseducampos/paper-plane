@@ -61,7 +61,7 @@ A new crash or hang found in the engine gets a test here. A wrong result gets a 
 - `TaskTests.swift`: the task group.
 - `LiveWindowThreadTests.swift`: 80 live windows opened and closed one after another leave the global dispatch queue running and few threads behind.
 - `TimerLimitTests.swift`: timers under hostile programs, with tight time bounds, inside `OneAtATimeOnTheMainActor`: timers that together pass the tick budget stop with `tooManyTimerTicks`, the fastest accepted timer ticks 100 times a second, and a tick whose closure never ends stops at the step limit.
-- `ExamplesTests.swift`: every app in `Examples/` validates, renders and leaves nothing allocated, and each app that fetches shows its own error state when its host is not granted.
+- `ExamplesTests.swift`: the guide links both platform sources for each app. Every app in `Examples/` validates, renders and leaves nothing allocated, and each app that fetches shows its own error state when its host is not granted.
 - `PathTests.swift`: path, stroke and trim numbers beyond ±1e9 or not finite trap, numbers at the limit and odd rects draw, and the per-path, per-tree and dash caps trap.
 - `CustomShapeTests.swift`: a custom shape draws once per value and rect and again when its value changes, one that runs too long draws nothing and records one failure without stopping the program, and one drawn while an action is paused leaves the action to finish as before.
 - `ContentUnavailableNestingTests.swift`: nesting counted through child views, view modifiers and custom styles.

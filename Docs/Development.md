@@ -1,15 +1,28 @@
 # Development
 
-Start with the [toolchain and everyday commands](../AGENTS.md#toolchain). Run builds and tests one at a time. If compilation takes minutes or a compiler process grows beyond a few GB, identify the expensive file. A single generated collection literal once consumed 58 GB and two builds exhausted disk space with swap. See the [generator's table layout](../Sources/BindingGenerator/BindingGenerator.md#what-it-builds).
+## Build and test a checkout
+
+Use Xcode 27 with Swift 6.4. Check `swift --version` and set `DEVELOPER_DIR` to the Xcode installation's `Contents/Developer` if needed. Run builds and tests one at a time from the repository root.
+
+```sh
+Scripts/build-swiftsyntax-frameworks.sh
+export PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1
+swift test
+```
+
+Build the frameworks once and again after a compiler or SwiftSyntax update. Export the variable in each new shell before using SwiftPM in this checkout. Debug builds of SwiftSyntax from source can exceed compile-time test limits. Apps consuming the package normally use the pinned source dependency.
+
+Run `Scripts/check-standalone.sh` to build the [standalone package](../Integration/Standalone/Package.swift) from scratch with SwiftSyntax from source. It checks both library products, runs the headless and offscreen examples and verifies the headless app links no UI frameworks. It uses the local checkout by path.
+
+If compilation takes minutes or a compiler process grows beyond a few GB, identify the expensive file. A single generated collection literal once consumed 58 GB and two builds exhausted disk space with swap. See the [generator's table layout](../Sources/BindingGenerator/BindingGenerator.md#what-it-builds).
 
 ## SwiftSyntax and SDK updates
 
-A clone or a package consumer builds from the source dependency pinned by `swiftSyntaxVersion` in `Package.swift`. The manifest selects prebuilt frameworks by environment variable because SwiftPM caches manifest results and can miss filesystem changes.
+The manifest selects prebuilt frameworks by environment variable because SwiftPM caches manifest results and can miss filesystem changes. The source version is pinned by `swiftSyntaxVersion` in `Package.swift`.
 
 1. Select Xcode 27 with `DEVELOPER_DIR` if needed. Check `swift --version` against the `COMPILER` file under `Vendor/SwiftSyntax/<version>`. Compiled modules require an exact compiler match.
 2. Run `Scripts/build-swiftsyntax-frameworks.sh` after compiler or pin changes. Allow about nine minutes for macOS, simulator and device slices. Keep library evolution off. It made parsing 14 times slower. Do not link the toolchain's `lib/swift/host` libraries, which require Xcode on the consumer's machine. SwiftPM's prebuilt SwiftSyntax only covers macro targets.
-3. Set `PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1` for every subsequent SwiftPM command. Scripts source `Scripts/swiftsyntax-mode.sh` to choose and print the mode. `Scripts/check-standalone.sh` always builds from source to exercise the external consumer. Claude Code can set the variable in the local, ignored `settings.local.json` under `env`.
-4. After Xcode updates, check `xcrun --sdk macosx --show-sdk-version` and update `macOSSDKVersion`. The CLI records this SDK because SwiftUI selects behavior by linked SDK and SwiftPM would record the deployment target. Run `PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1 swift run bindgen` against both SDKs and check the generated platform availability.
+3. After Xcode updates, check `xcrun --sdk macosx --show-sdk-version` and update `macOSSDKVersion`. The CLI records this SDK because SwiftUI selects behavior by linked SDK and SwiftPM would record the deployment target. Run `PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1 swift run bindgen` against both SDKs and check the generated platform availability.
 
 The framework script uses the deprecated `swift build --build-system native` option. Revisit it when SwiftPM removes that option.
 

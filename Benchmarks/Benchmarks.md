@@ -69,6 +69,23 @@ Measured on an Apple M1 Pro (macOS 27.2, Swift 6.4.2), saved in `Benchmarks/base
 | `ui-lazy-string-keys-100000.swift` | 99,990 string-keyed lazy rows + top insert | 0.32 ms | 19.2 / 5.82 ms | 25.8 / 30.7 / 24.3 ms |
 | `ui-list-rows-1000.swift` | 1,000 lazy rows in a `List` | 0.53 ms | 0.05 / 0.02 ms | 26.3 / 9.01 / 10.7 ms |
 
+### Example programs
+
+These are historical release medians on Apple Silicon for the [examples](../Examples/Examples.md) listed below. The bike example was outside this run. Cold check includes CLI startup. Compile covers parsing, resolution and bytecode emission. First view measures the engine's work to build the view tree. First frame includes layout and drawing. For programs that fetch data in a task, this measures the loading screen.
+
+| App | Lines | Cold `check` | Compile | First view | First frame | Press to frame | Longest stall |
+|---|---|---|---|---|---|---|---|
+| `timeline.swift` | 212 | 23 ms | 2.74 ms | 0.11 ms | 12.9 ms | 5.3 ms | 30.9 ms |
+| `hacker-news.swift` (literal) | 212 | 30 ms | 2.63 ms | 0.02 ms | 2.1 ms | — | — |
+| `feed-reader.swift` | 188 | 20 ms | 2.88 ms | 0.15 ms | 28.7 ms | — | — |
+| `landmarks.swift` | 198 | 23 ms | 2.35 ms | 0.15 ms | 17.1 ms | 5.6 ms | 3.5 ms |
+| `scrums.swift` | 257 | 24 ms | 3.69 ms | 0.07 ms | 4.9 ms | 13.5 ms | 8.9 ms |
+| `food-truck.swift` | 223 | 20 ms | 3.21 ms | 0.37 ms | 23.4 ms | — | — |
+| `weather.swift` (literal) | 206 | 25 ms | 2.92 ms | 0.05 ms | 2.5 ms | — | — |
+| `reminders.swift` | 193 | 20 ms | 2.91 ms | 0.04 ms | 16.3 ms | — | — |
+| `repo-browser.swift` (literal) | 201 | 24 ms | 2.98 ms | 0.07 ms | 8.4 ms | 5.7 ms | 35.5 ms |
+| `expenses.swift` | 194 | 20 ms | 3.27 ms | 0.16 ms | 19.8 ms | — | — |
+
 ### Additional Lazy List & Scroll Benchmarks
 
 | Program | Workload | Result (Apple M1 Pro, Release) |

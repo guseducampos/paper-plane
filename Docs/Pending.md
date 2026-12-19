@@ -1,10 +1,6 @@
 # Pending
 
-Known gaps that are deliberately left for later. Remove an entry when it is done.
-
-## Bridge documentation
-
-- Clarify the host resources section in `Sources/EngineSwiftUI/EngineSwiftUI.md` on its next edit. `systemTitle` uses the original key when no system table supplies a translation, so the Metal error heading can remain “Metal Shader Error” in a localized app.
+Engineering backlog. For host integration, start with [supported Swift and limitations](SupportedSwift.md). [Accepted differences](AcceptedDivergences.md) lists the approved exceptions. Remove resolved entries when the fix lands.
 
 ## Typed bridge
 
@@ -286,6 +282,8 @@ The engine builds for the iOS simulator and runs programs in `PaperPlaneHost` (r
 
 ## Tests
 
+- A `Link` tap cannot be driven in a conformance test, because a `swiftc` build would open the URL; `Link` is compared only as drawn.
+
 - **Caps on a whole run still read wall-clock time** (found 2026-12-13 while fixing the timing tests). Caps on compile time now read `CompileTimings.cpuTime`, the CPU time of the thread that compiled, and with 24 busy processes `swift test --filter EngineTests` passed 4 runs of 4 where it had failed 4 of 4. A cap around `runProgram`, a session or a group of tasks still compares `ContinuousClock` time, because that work spans the pool thread, the calling thread and host threads. One of them failed under that load, `manyTopLevelRunsAtOnceAnswerWithoutWaitingForTheTimeout` (27 to 33 s against 25 s), and now tells a run that waited for the timeout by its output, because its time measured how long other tests held the cooperative pool (0.15 s alone, 16 to 20 s in the suite). No other has failed under that load or on a quiet machine. They allow 2 to 30 s for work that takes a fraction of that, among them tests in `FormatStyleTests`, `CustomShapeTests`, `JSONTests`, `JSONEncodingTests`, `LibraryTests`, `PropertyObserverTests`, `CapabilityTests`, `LoopbackNetworkTests`, `NavigationTests` (2 s around a session that compiles and renders), `TimerLimitTests` and `EngineTests`; the list is not complete, and `grep -n ContinuousClock Tests/EngineTests` finds them. A cap that fails on a quiet machine moves to CPU time or gets its margin measured, as [the harness guide](../Sources/EngineHarness/EngineHarness.md#test-windows-and-timing) says.
 
 - A full `swift test` logs six SwiftUI runtime issues "Publishing changes from within view updates is not allowed" from the `ConformanceTests` process, with one backtrace: `ProgramModel.publish` from `publishRendered`, `renderOutsideAPass`, `drainRenderingOncePerPass`, `drain` and `drainStartingNow`. A run with a timestamp on every output line (round 57) places two in "Clicking a segment and a radio button of a Picker writes the tag of the row clicked" and four in "Clicking rows of a List with a selection writes the id of the row clicked": on macOS, SwiftUI calls the selection setter of a segmented or radio `Picker` and of a `List(selection:)` while it updates its views, and the bridge's setters in `Selection.swift` perform the row's action at once, which publishes there. The programs match `swiftc`, and whether a compiled build logs "Modifying state during view update" at the same clicks is not checked; if it does not, these two setters should start their action on a later turn. `/usr/bin/log show --predicate 'subsystem == "com.apple.runtime-issues"' --style json` gives each issue's frames, and `OSLogStore(scope: .currentProcessIdentifier)` reads them from inside a test (the branch above has `viewUpdateIssueDates(since:)`).
@@ -296,8 +294,6 @@ The engine builds for the iOS simulator and runs programs in `PaperPlaneHost` (r
 
 ## Tools
 
-- `paperplane bench` ignores how the run ended, and counts one line too many.
-- `paperplane bench` opens windows for every program with `ContentView`, so it needs a window server session, and has no way to measure only the engine.
 - `Scripts/test-ios.sh compare` with `PAPER_PLANE_IOS_ONLY` still walks the whole compared list with one `plutil` call per entry, starts the simulator and runs the links check after the summary, so a slice of about 20 cached programs takes 7 to 10 minutes; two round 33 slices reached their 9.5 minute deadline in the links check after every program had compared, and left the simulator they booted running until it was shut down by hand.
 - A chain of 20,000 view helpers checks in 0.32 s in release since round 32, against 0.29 s at round 31's `0f2b1ac`; the cause is not found.
 
@@ -319,7 +315,6 @@ The engine builds for the iOS simulator and runs programs in `PaperPlaneHost` (r
 
 - A library method used as a function value whose argument has a label, such as `map(Calendar.current.startOfDay)`, unless written with its compound name; one whose base calls a function; `$name.animation()` anywhere but straight in a control's binding, such as passed to a child view's `@Binding`; `.toolbarBackground` with a style, or for a bar other than `.navigationBar`; `SectorMark` with `String` angles, and a `MarkDimension` written as a number literal, such as `width: 20`.
 - `@AppStorage` with a key that is not a string literal, a `store:`, a default that is not a literal (such as `Date()`), an optional, `Date`, `URL` or `Data` values, the same key declared with another type or default, more than 32 keys, or outside a view; `@SceneStorage`; `@Environment(\.openURL)`. Persistence across launches is not comparable with `swiftc`, whose values outlive the process in `UserDefaults`, so the conformance harness deletes each program's keys before running its `swiftc` build; a host store keeps only values the program changed, and a `String` over 8,192 bytes is not stored and is reported in `ProgramSession.settingsFailures`.
-- A `Link` tap cannot be driven in a conformance test, because a `swiftc` build would open the URL; `Link` is compared only as drawn.
 - A mixed generic view whose data type is first given by literals inside a collection and later widened to an optional, as in `Chooser(options: [1, 2], current: rating)` with `rating: Int?`: `swiftc` infers `Value = Int?`, the engine reports `typeMismatch` at `options:`, because the array was already resolved as `[Int]`. A literal that is the whole argument does widen.
 - A program may spend 65,536 overload and argument trials in total (`maximumSpeculationsPerProgram`); a valid program with more overloaded calls than that is rejected with `ambiguous`.
 - Closures nested in calls of an overloaded function, as in `apply { _ in apply { _ in 1 } }` with `apply` taking `(Int) -> Int` or `(String) -> String`: each level tries every overload with the closure inside it, so the work doubles with each level, and past 7 levels the speculation budget stops it with `ambiguous` (`closuresInOverloadedCallsStopWithADiagnosticPastSevenDeep`). The other nestings of round 32's sweep compile 20 deep in time near linear in depth.

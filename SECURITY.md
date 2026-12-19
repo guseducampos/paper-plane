@@ -1,6 +1,15 @@
 # Security
 
-Paper Plane runs Swift source written by a model, and that source can be shaped by content the model read. The engine treats every program as untrusted. [Capabilities and safety](AGENTS.md#capabilities-and-safety) lists the rules it enforces.
+Treat every program as untrusted. External content can influence the source a model generates. Paper Plane runs programs inside the host process. The interpreter restricts which APIs a program can call and limits its work.
+
+## Embedding untrusted views
+
+The host controls two separate boundaries.
+
+- **Presentations.** On macOS, the interpreter contains navigation and presentations. On iOS, the default native sheets, covers and navigation bars can obscure or imitate the host. Pass `chrome: .contained` to `ProgramSession` when trusted controls share the window.
+- **Drawing.** Offsets, overlays and shadows can extend beyond the view on either platform. Use `ProgramView(model: model, cardSizing: .inlineCard)` or clip the view yourself.
+
+The [inline card example](Sources/PaperPlane/PaperPlane.md#embed-a-view) uses both controls. Keep permission prompts in the host. Grant only the [network destinations](Sources/Engine/Engine.md#network) and [capabilities](Sources/Engine/Engine.md#capabilities) the program needs. Both are denied by default.
 
 ## What to report
 
@@ -18,9 +27,7 @@ A program that behaves differently from its `swiftc` build without crossing one 
 
 These are documented behavior, not vulnerabilities:
 
-- On iOS a program draws native sheets, covers and navigation bars, so it can cover the host window and imitate the host. A host that shows a program beside its own UI should create the session with `ProgramSession(chrome: .contained)`.
 - A program that reads layout learns the size its host gives it, the system font metrics and the user's locale. It can send them only to the network hosts its grant allows.
-- A program's drawing is not clipped to its view by default. With `.offset`, an overlay or a shadow it can draw over host views beside it, and so imitate them. Only `ProgramView(cardSizing: .inlineCard)` clips, so a host that shows a program beside its own UI should use it or clip the view itself.
 - A program can read the current time, and the host's time zone and locale through the dates and numbers it formats.
 
 ## How to report

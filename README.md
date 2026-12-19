@@ -4,43 +4,43 @@
 
 # Paper Plane
 
-**Run agent-generated Swift & SwiftUI inside your macOS or iOS app — natively, sandboxed, and with zero compile step.**
+**Embeddable Swift & SwiftUI interpreter for macOS and iOS — native SwiftUI rendering, sandboxed execution, without invoking `swiftc`.**
 
 Swift 6.4 · macOS 26+ & iOS 26+ · Apache-2.0 · Pre-release
 
-[Showcase](#showcase) · [What You Can Build](#what-you-can-build) · [Benchmarks](#benchmarks) · [How It Works](#how-it-works) · [Using the Interpreter](#using-the-interpreter) · [Design-System Packages](#design-system-packages) · [CLI (`paperplane`)](#cli-paperplane) · [Docs](#documentation)
+[Showcase](#showcase) · [Benchmarks](#benchmarks) · [Capabilities](#capabilities) · [How It Works](#how-it-works) · [Quick Start](#quick-start) · [Guides](#guides)
 
 </div>
 
 ---
 
-Paper Plane is an in-process Swift and SwiftUI interpreter written in Swift. It parses, statically resolves, and compiles Swift source into compact bytecode in a few milliseconds, executes it on a suspendable VM, and renders **real native SwiftUI views**.
+Paper Plane is an embeddable Swift package for macOS and iOS. It parses, statically resolves, and compiles a [subset of Swift](Docs/SupportedSwift.md) to bytecode inside your app in milliseconds, runs it on a suspendable VM, and renders **real native SwiftUI views** without invoking `swiftc` on the supplied source.
 
-Every program Paper Plane accepts also compiles with `swiftc` and behaves the same. Unsupported syntax or APIs fail statically with structured, agent-readable diagnostics instead of silently misbehaving.
+Use **Engine** to validate or run programs without a UI. Use **PaperPlane** to embed interactive SwiftUI views inside your app.
 
 ## Showcase
 
-All of the apps below are **plain SwiftUI source files interpreted live inside `PaperPlaneShowcase` on macOS** — with GPU Metal shaders, `Canvas`, Swift Charts, multi-file protocols, inline AI chat cards, and host-controlled sandbox capabilities:
+Every screen below is a plain SwiftUI source file interpreted live inside `PaperPlaneShowcase` — using GPU Metal shaders, `Canvas`, Swift Charts, multi-file modules, inline chat cards, and host-granted capabilities:
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="assets/showcase/metal-3d-worlds.png" alt="3D Metal Worlds running in PaperPlaneShowcase on macOS"><br>
-      <sub><b>3D Metal Worlds</b> — live GPU raymarched black hole via <code>MetalShaderView</code></sub>
+      <sub><b>3D Metal Worlds</b> — live GPU raymarched black hole via <code>MetalShaderView</code> (<a href="Sources/PaperPlaneShowcase/Metal3DWorldsDemo.swift">source</a>)</sub>
     </td>
     <td align="center" width="50%">
       <img src="assets/showcase/seven-speed-bike.png" alt="7-Speed Bike inline chat card in PaperPlaneShowcase on macOS"><br>
-      <sub><b>7-Speed Bike (Exploded View)</b> — interactive <code>Canvas</code> &amp; gear sim inline in a chat thread</sub>
+      <sub><b>7-Speed Bike</b> — interactive <code>Canvas</code>, gear simulation &amp; explode slider inline in a chat thread (<a href="Examples/seven-speed-bike.swift">source</a>)</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
       <img src="assets/showcase/ai-chat-card.png" alt="AI Chat Inline Card in PaperPlaneShowcase on macOS"><br>
-      <sub><b>AI Chat Inline Card</b> — <code>HostData</code>, <code>Host</code> actions, Swift Charts &amp; <code>.inlineCard</code></sub>
+      <sub><b>AI Chat Inline Card</b> — <code>HostData</code>, <code>Host</code> actions, Swift Charts &amp; <code>.inlineCard</code> (<a href="Sources/PaperPlaneShowcase/ShowcaseDemos.swift">source</a>)</sub>
     </td>
     <td align="center" width="50%">
       <img src="assets/showcase/quant-workbench.png" alt="Quant Options Workbench in PaperPlaneShowcase on macOS"><br>
-      <sub><b>Quant Options Workbench</b> — 3-file Black-Scholes, Monte Carlo Charts &amp; Canvas scrubber</sub>
+      <sub><b>Quant Options Workbench</b> — 3-file Black-Scholes, Monte Carlo Charts &amp; <code>Canvas</code> scrubber (<a href="Sources/PaperPlaneShowcase/EngineChallengeDemos.swift">source</a>)</sub>
     </td>
   </tr>
 </table>
@@ -52,66 +52,55 @@ All of the apps below are **plain SwiftUI source files interpreted live inside `
   <tr>
     <td align="center" width="33%">
       <img src="Examples/screenshots/ios/weather.png" alt="Weather on iOS" width="240"><br>
-      <sub><b>Weather (iOS)</b></sub>
+      <sub><b>Weather (iOS)</b> — <a href="Examples/ios/weather.swift">source</a></sub>
     </td>
     <td align="center" width="33%">
       <img src="Examples/screenshots/ios/food-truck.png" alt="Food Truck on iOS" width="240"><br>
-      <sub><b>Food Truck (iOS)</b></sub>
+      <sub><b>Food Truck (iOS)</b> — <a href="Examples/ios/food-truck.swift">source</a></sub>
     </td>
     <td align="center" width="33%">
       <img src="Examples/screenshots/ios/expenses.png" alt="Expenses on iOS" width="240"><br>
-      <sub><b>Expenses (iOS)</b></sub>
+      <sub><b>Expenses (iOS)</b> — <a href="Examples/ios/expenses.swift">source</a></sub>
     </td>
   </tr>
 </table>
 </details>
 
-### Launch the Showcase App (`PaperPlaneShowcase`)
-
-Want to click through **27 live interpreted apps** — including **3D Metal Worlds** (raymarched black hole, 3D Mandelbulb, alpine ocean), **Metal Shader Studio**, **N-Body Orbit Sandbox**, **Graph & Pathfinding Studio**, **Quant Options Workbench**, **Intelligent UI (GPT-6)** demos, a live **Streaming Compiler** demo, inline AI chat cards, a **10,000-row lazy list**, and a live source editor with streaming replay?
+Launch the [demo host](Sources/PaperPlaneShowcase/PaperPlaneShowcase.md) to inspect live source, test streaming replay, and try the standalone apps (see [Examples and screenshots](Examples/Examples.md) for all 11 macOS and iOS programs):
 
 ```sh
-# macOS
-swift run PaperPlaneShowcase
-
-# iOS Simulator
-Scripts/run-showcase-ios.sh
+swift run PaperPlaneShowcase      # macOS
+Scripts/run-showcase-ios.sh       # iOS Simulator
 ```
-
-*(If you've built the local SwiftSyntax frameworks, prefix with `PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1`.)* See [Sources/PaperPlaneShowcase/PaperPlaneShowcase.md](Sources/PaperPlaneShowcase/PaperPlaneShowcase.md) for the full catalog.
-
-## What You Can Build
-
-Paper Plane is an **embeddable Swift package** — an engine you import into your own macOS or iOS app, not a standalone app builder. Once it's inside your app, your app can render real native SwiftUI from source code it has never seen before:
-
-- **AI chats that reply with real UI, not walls of text.** If you're building an AI assistant for macOS or iOS, *"compare Kyoto flights"* or *"split this dinner bill"* doesn't have to return a Markdown table or a WebView. Stream SwiftUI straight from your model (`StreamingCompiler`) and mount a native interactive card right inside the message bubble (`.inlineCard`) — complete with sliders, Swift Charts, and buttons that talk back to your app (`Host.sendPrompt`, `Host.emit`).
-- **Throwaway micro-apps on the fly.** Build a workspace or companion app where users conjure small, single-purpose native tools for whatever they're doing right now — a Sunday roast timer, an apartment comparison sheet, a study quiz, a compound-savings slider — use them natively, and fold them away like a paper plane when the moment passes.
-- **Live SwiftUI canvases inside coding agents and dev tools.** Building a Mac code editor, an AI coding agent, or a UI design tool? Embed Paper Plane to preview SwiftUI edits in ~3 ms without invoking `swiftc` or waiting on Xcode Previews — and load a `.paperplane` package so the preview uses a team's actual components, colors, strings, and images.
-- **Visual explainers, calculators, and GPU toys generated at runtime.** Let your app turn a question, a dataset, or an allowlisted API response into something people can actually touch: an exploded mechanical diagram on `Canvas`, a draggable options payoff curve, a 10,000-row searchable feed, or a live Apple Silicon `MetalShaderView`.
-- **Sandboxed extensions and dynamic screens.** Power user-authored inspector panels, custom widgets, or dynamic screens written in real SwiftUI using your app's own design system — safely contained inside your window with zero network, location, or host access unless you grant it.
-
-> [!NOTE]
-> **iOS App Store distribution:** Apple currently prohibits iOS apps distributed on the App Store from downloading and executing interpreted code outside WebKit/JavaScriptCore (App Store Review Guidelines §2.5.2). Today, Paper Plane is best suited for **macOS apps distributed outside the Mac App Store**, **internal/enterprise iOS apps**, and **local or developer-built tools**.
-
-Curious what interpreted single-file apps look like? Browse 11 standalone examples — Weather, Hacker News, Mastodon Timeline, Expenses, Reminders, Food Truck, and more — in [Examples/Examples.md](Examples/Examples.md).
-
-## What Paper Plane Supports
-
-- **Real Swift & SwiftUI**: `@State`, `@Binding`, `@Observable`, `@Environment`, `@ViewBuilder`, generics, protocols, `ViewModifier`, `async`/`await`, `.task`, timers, Swift Charts, `Canvas`, `DragGesture`, `SpatialTapGesture`, `MetalShaderView`, and on-demand lazy 10,000-row lists.
-- **Fast, zero-compile execution**: compiles 500 lines to bytecode in **~3.2 ms** and builds a 2,048-button view tree in **~1.5 ms** on Apple Silicon ([Benchmarks](Benchmarks/Benchmarks.md)). Includes `StreamingCompiler` for progressive, declaration-by-declaration rendering as an LLM streams code.
-- **Sandboxed by default**: programs start with **zero** network, location, or host access. Hosts explicitly grant allowlisted `NetworkPolicy` domains, `LocationProvider`, `HostDataProvider`, and `HostProvider` actions. Execution runs under step, memory, task, timer, and presentation budgets, with contained navigation/sheets that cannot hijack your host window.
-- **Design-system packages (`.paperplane`)**: import your existing SwiftPM design system without compiling it — preserving `public`/`internal` visibility and reading `.xcstrings`, `.lproj`, color sets (sRGB & Display P3, light/dark), and 1x/2x/3x image sets via `bundle: .module`.
-- **Verified against `swiftc`**: a conformance suite compares interpreted programs pixel-for-pixel and interactively against real `swiftc` builds on macOS and iOS.
 
 ## Benchmarks
 
-Paper Plane stays within **~1.1–1.2×** of compiled SwiftUI (`swiftc -O`) on startup and memory footprint while starting **2–4× faster** and using **3–13× less memory** than `WKWebView` (React 18) on Apple Silicon:
+On the charted macOS workloads (Apple M1 Pro, release builds, median of 7 runs), Paper Plane stays within **1.09–1.22×** of compiled SwiftUI (`swiftc -O`) on peak memory footprint and **1.17–1.47×** on cold startup, while starting **2.0–4.2× faster** and using **3.1–13.3× less memory** than `WKWebView` (React 18):
 
 <p align="center">
-  <img src="assets/benchmarks-comparison.png" alt="Paper Plane vs. Compiled SwiftUI, AppKit & Web benchmark comparison on Apple M1 Pro" width="100%">
+  <img src="assets/benchmarks-comparison.png" alt="Paper Plane vs. Compiled SwiftUI, AppKit and Web benchmark comparison on Apple M1 Pro" width="100%">
 </p>
 
-See [Benchmarks/Benchmarks.md](Benchmarks/Benchmarks.md) for full methodology, vanilla JS & Time Profiler breakdowns, and reproduction scripts (`Scripts/bench-suite.sh`, `Scripts/perf-baseline.sh`).
+| Workload (Apple M1 Pro, release) | Compile | View / Rebuild | First Frame / Press / Stall |
+|---|---:|---:|---:|
+| [`compile-500-lines.swift`](Benchmarks/compile-500-lines.swift) — parse, resolve & emit 500 lines | **3.20 ms** | — | — |
+| [`ui-settings-form.swift`](Benchmarks/ui-settings-form.swift) — 40-row form with toggles & fields | **1.18 ms** | **0.13 / 0.12 ms** | 9.19 / 11.1 / 9.51 ms |
+| [`ui-dashboard.swift`](Benchmarks/ui-dashboard.swift) — stat cards, Swift Chart, 120-row search | **1.89 ms** | **0.40 / 0.45 ms** | 23.6 / 19.9 / 20.6 ms |
+| [`ui-lazy-simple-rows-10000.swift`](Benchmarks/ui-lazy-simple-rows-10000.swift) — 10,000 lazy `LazyVStack` rows | **0.35 ms** | **0.01 / 0.003 ms** | **3.59 / 7.07 / 3.21 ms** |
+| [`view-tree.swift`](Benchmarks/view-tree.swift) — 2,048-button stress tree | **0.35 ms** | **1.54 / 1.63 ms** | 495.9 / 128.2 / 104.5 ms |
+
+Results vary by workload — for example, React reaches the first frame ahead of both Paper Plane and compiled SwiftUI on the non-virtualized 2,048-button stress test (`view-tree.swift`). See [Benchmarks/Benchmarks.md](Benchmarks/Benchmarks.md) for all workloads, vanilla JS and AppKit tables, methodology, and reproduction scripts (`Scripts/bench-suite.sh`, `Scripts/perf-baseline.sh`).
+
+## Capabilities
+
+- **Native Swift & SwiftUI** — `@State`, `@Binding`, `@Observable`, `@Environment`, `@ViewBuilder`, generics, protocols, `ViewModifier`, `async`/`await`, `.task`, timers, Swift Charts, `Canvas`, gestures, `MetalShaderView`, and on-demand lazy rows. See [Supported Swift and limitations](Docs/SupportedSwift.md).
+- **Streaming compilation** — `StreamingCompiler` parses and compiles completed top-level declarations as source arrives so hosts can render progressive previews while an agent streams code. See [Stream source](Sources/Engine/Engine.md#stream-source).
+- **Sandboxed by default** — programs start with no network, location, or host bridge access. Hosts explicitly grant allowlisted `NetworkPolicy` domains and capability providers (`Location`, `HostData`, `Host`). Execution enforces step, stack, memory, task, timer, and presentation budgets. When untrusted UI shares a window with host controls, pass `chrome: .contained` on iOS and clip with `cardSizing: .inlineCard`. See [host safeguards](SECURITY.md#embedding-untrusted-views).
+- **Design-system packages (`.paperplane`)** — import self-contained SwiftPM component libraries and their processed assets (`.xcstrings`, `.lproj`, color sets, image sets) via `bundle: .module`. See [Import a design system](Sources/PaperPlaneCLI/PaperPlaneCLI.md#import-a-design-system).
+- **Differential conformance testing** — selected programs are compared against `swiftc` builds on macOS and iOS for output, rendered pixels, and interactive flows. Known compatibility gaps and approved differences are tracked in [Supported Swift and limitations](Docs/SupportedSwift.md#compatibility-with-swift).
+
+> [!NOTE]
+> **Distribution:** If your app downloads or executes generated code, review Apple's [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/), particularly sections 2.5.2 and 4.7. See [distribution guidance](Docs/SupportedSwift.md#distribution).
 
 ## How It Works
 
@@ -124,253 +113,77 @@ flowchart LR
     vm --> bridge["EngineSwiftUI<br/>Generated SDK bridge → Real SwiftUI"]
 ```
 
-Each stage is a separate SwiftPM target with one-way dependencies. The VM and SwiftUI bridge do not depend on SwiftSyntax, and the syntax tree is discarded right after bytecode emission. See [Docs/Architecture.md](Docs/Architecture.md) for the full design.
+Each stage is a separate SwiftPM target with one-way dependencies. The syntax tree is discarded after bytecode emission, and neither the VM nor the SwiftUI bridge depends on SwiftSyntax. See [Docs/Architecture.md](Docs/Architecture.md).
 
-## Using the Interpreter
+## Quick Start
 
-Paper Plane ships two SwiftPM library products (both support **macOS 26+** and **iOS 26+**):
+Paper Plane is in pre-release. APIs can change between commits. Requires **Xcode 27** and **Swift 6.4**. Host apps target **macOS 26+** or **iOS 26+**.
 
-| Product | Use it for | Main entry points |
-|---|---|---|
-| [**`Engine`**](Sources/Engine/Engine.md) | Headless Swift execution, validation, diagnostics, streaming compilation | `runProgram`, `compileProgram`, `StreamingCompiler` |
-| [**`PaperPlane`**](Sources/PaperPlane/PaperPlane.md) | Embedding live, interactive SwiftUI views in your app *(re-exports `Engine`)* | `compileProgram` → `ProgramSession` → `makeProgramModel()` → `ProgramView` |
+### Add the package
 
-### 1. Add the SwiftPM Dependency
-
-Requires **Xcode 27 (Swift 6.4)**. SwiftSyntax is the only dependency.
+In Xcode, add `https://github.com/guseducampos/paper-plane.git` (`main` branch) and link the product you need. In `Package.swift`:
 
 ```swift
-// Package.swift
-dependencies: [
-    .package(url: "https://github.com/guseducampos/paper-plane.git", branch: "main"),
-],
-targets: [
-    .target(
-        name: "MyApp",
-        dependencies: [
-            .product(name: "PaperPlane", package: "paper-plane"), // or "Engine" for headless use
-        ]
-    ),
-]
+.package(url: "https://github.com/guseducampos/paper-plane.git", branch: "main")
 ```
 
-*(For a local checkout on disk, use `.package(name: "PaperPlane", path: "../paper-plane")` and `package: "PaperPlane"`.)*
+| Task | Product dependency |
+|---|---|
+| Run Swift without a UI | `.product(name: "Engine", package: "paper-plane")` |
+| Embed interactive SwiftUI *(re-exports `Engine`)* | `.product(name: "PaperPlane", package: "paper-plane")` |
 
-### 2. Run Headless Swift (`Engine`)
+### Run a program
 
-Use `Engine` when you want to validate source, inspect structured diagnostics, or execute Swift without any UI framework:
+Put this code in `main.swift` in a command-line target that depends on `Engine`:
 
 ```swift
 import Engine
 
-let result = runProgram(source: """
-let values = [2, 4, 6, 8]
-print(values.reduce(0, +))
-""")
-
+let result = runProgram(source: "print(6 * 7)")
 switch result.outcome {
 case .completed:
-    print(result.output) // "20\n"
-case .trapped(let trap):
-    print("Runtime trap at \(trap.line):\(trap.column): \(trap.reason)")
+    print(result.output, terminator: "")
 case .rejected(let diagnostics):
-    for d in diagnostics {
-        print("\(d.line):\(d.column) [\(d.code.rawValue)] \(d.item)")
+    for diagnostic in diagnostics {
+        print("\(diagnostic.line):\(diagnostic.column): \(diagnostic.item)")
     }
+case .trapped(let trap):
+    print(trap.reason)
 }
 ```
 
-### 3. Embed Live SwiftUI (`PaperPlane`)
+The program prints `42`. A rejection means compilation failed; a trap means execution stopped. Use [`compileProgram`](Sources/Engine/Engine.md#compile-a-program) to validate source without running it.
 
-A program rendered by `PaperPlane` defines `struct ContentView: View` (init with no arguments). Compile once, create a `ProgramSession` for the lifetime of the screen, call `makeProgramModel()` once, and render `ProgramView(model:)`:
+### Embed a view or try the standalone examples
 
-```swift
-import PaperPlane
-import SwiftUI
+Follow the [inline card example](Sources/PaperPlane/PaperPlane.md#embed-a-view) for a complete `InterpretedCard` view with session ownership, containment, and error handling.
 
-struct InterpretedCardHost: View {
-    @State private var session: ProgramSession?
-    @State private var model: ProgramModel?
-    @State private var errorText: String?
-
-    let source: String
-
-    var body: some View {
-        Group {
-            if let model {
-                ProgramView(model: model, cardSizing: .inlineCard)
-            } else if let errorText {
-                Text(errorText).foregroundStyle(.red)
-            }
-        }
-        .onAppear { mount() }
-        .onDisappear { _ = session?.close() }
-    }
-
-    @MainActor
-    private func mount() {
-        switch compileProgram(source: source) {
-        case .rejected(let diagnostics):
-            errorText = diagnostics.map { "\($0.line):\($0.column): \($0.item)" }.joined(separator: "\n")
-        case .compiled(let program):
-            let session = ProgramSession(program, lazyRows: .onDemand, chrome: .contained)
-            guard let model = session.makeProgramModel() else {
-                _ = session.close()
-                errorText = session.failure?.message ?? "Missing ContentView"
-                return
-            }
-            self.session = session
-            self.model = model
-        }
-    }
-}
-```
-
-> **Lifecycle rule:** create `ProgramSession` once per screen, retain the session/model across SwiftUI updates, and call `session.close()` (or `await session.closeAfterTheBatch()`) when discarding or replacing the program.
-
-### 4. Grant Network & Host Capabilities
-
-By default, programs have no network, location, or host bridge access. Pass `network:` and `capabilities:` to `ProgramSession` only when you want to grant them:
-
-```swift
-let network = NetworkAccess(
-    policy: NetworkPolicy(allowedHosts: ["api.open-meteo.com"])
-)
-let capabilities = CapabilityAccess(
-    hostData: .granted(FixedHostDataProvider(strings: ["userName": "Ada"])),
-    host: .granted(myHostProvider)
-)
-
-let session = ProgramSession(
-    program,
-    network: network,
-    capabilities: capabilities,
-    lazyRows: .onDemand,
-    chrome: .contained
-)
-```
-
-### 5. Stream LLM-Generated Code (`StreamingCompiler`)
-
-When an agent streams SwiftUI token-by-token, feed chunks to `StreamingCompiler`. It skips mid-declaration re-parses and emits `.ready(CompiledProgram, StreamingProgress)` as soon as a complete `ContentView` arrives:
-
-```swift
-let compiler = StreamingCompiler()
-
-for await chunk in tokenStream {
-    if case .ready(let program, _) = compiler.append(chunk) {
-        mount(program)
-    }
-}
-
-if case .compiled(let finalProgram) = compiler.finish() {
-    mount(finalProgram)
-}
-```
-
-### 6. Try the Standalone Integration Examples
-
-[Integration/Standalone](Integration/Standalone/Package.swift) consumes this repo the exact way an external host app does, with zero setup:
+From the repository root on macOS, run either [standalone example](Integration/Standalone/Package.swift):
 
 ```sh
 swift run --package-path Integration/Standalone Headless
 swift run --package-path Integration/Standalone ViewHost
 ```
 
-- [`Headless`](Integration/Standalone/Sources/Headless/main.swift) runs Swift without linking any UI framework and verifies a rejected diagnostic.
-- [`ViewHost`](Integration/Standalone/Sources/ViewHost/main.swift) renders an interactive SwiftUI counter offscreen, triggers its button twice, verifies pixel changes, and confirms zero leaked program memory on `close()`.
+`Headless` prints `42`. `ViewHost` clicks the counter twice offscreen, verifies the rendered pixels and error/recovery paths, and prints `Counter reached 2`.
 
-## Design-System Packages
+## Guides
 
-Let generated programs `import MyDesignSystem` and use your team's real SwiftUI components, colors, images, and localized strings — without compiling the package at runtime.
-
-1. **Bundle your SwiftPM package** into a `.paperplane` folder:
-   ```sh
-   swift run paperplane add --spm path/to/MyDesignSystem --output .
-   ```
-   `paperplane add` reads `Package.swift` via `swift package dump-package`, copies each library target's Swift sources and processed resources (`.xcassets`, `.xcstrings`, `.lproj`), and compile-checks the result before writing `MyDesignSystem.paperplane`.
-
-2. **Load it in your host app** (macOS & iOS):
-   ```swift
-   let designSystem = try DesignSystemPackage(contentsOf: packageURL)
-   let result = compileProgram(source: generatedSource, packages: [designSystem])
-   ```
-
-3. **Or run it from the CLI**:
-   ```sh
-   swift run paperplane run program.swift --package MyDesignSystem.paperplane
-   swift run paperplane render program.swift out.png --package MyDesignSystem.paperplane --live
-   ```
-
-## CLI (`paperplane`)
-
-The `paperplane` tool lets you validate, run, render, benchmark, and package programs from the terminal:
-
-```sh
-# Validate a program (macOS or iOS target)
-swift run paperplane check Examples/timeline.swift
-swift run paperplane check Examples/ios/timeline.swift --platform ios
-
-# Run a program and print its stdout
-swift run paperplane run program.swift
-
-# Render a SwiftUI view to PNG
-swift run paperplane render Examples/timeline.swift .build/timeline.png --live
-
-# See structured diagnostics on unsupported Swift
-swift run paperplane check Conformance/Rejected/actor-declaration.swift
-
-# Run release benchmarks
-swift build -c release
-.build/release/paperplane bench Benchmarks/compile-500-lines.swift
-```
-
-See [Sources/PaperPlaneCLI/PaperPlaneCLI.md](Sources/PaperPlaneCLI/PaperPlaneCLI.md) for all flags (`--include`, `--module`, `--package`, `--location`, `--allow-host`, `--size`).
-
-## Development & Testing
-
-Check that Xcode 27 / Swift 6.4 is active (`swift --version`; if not, point `DEVELOPER_DIR` at Xcode 27's `Contents/Developer`).
-
-- **Fast builds & `swift test`:** SwiftSyntax built from source in debug mode is unoptimized and will trip compile-time caps in `swift test`. Build the prebuilt xcframeworks once (~9 min), then set the env var:
-  ```sh
-  Scripts/build-swiftsyntax-frameworks.sh
-  export PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS=1
-  swift test
-  ```
-- **Standalone consumer check** (verifies public API & zero-setup source build):
-  ```sh
-  Scripts/check-standalone.sh
-  ```
-- **iOS simulator checks:**
-  ```sh
-  Scripts/run-ios.sh [--package MyDesignSystem.paperplane] path/to/program.swift
-  Scripts/test-ios.sh accepted   # also: sample, extreme, bench, resources, compare
-  ```
-
-## Documentation
-
-| Guide | What's inside |
+| Task | Start here |
 |---|---|
-| [Docs/Architecture.md](Docs/Architecture.md) | 5-stage pipeline, bytecode VM, state identity, capabilities & safety |
-| [Sources/Engine/Engine.md](Sources/Engine/Engine.md) | Full `Engine` API, networking, capabilities, streaming & `.paperplane` |
-| [Sources/PaperPlane/PaperPlane.md](Sources/PaperPlane/PaperPlane.md) | Embedding `ProgramView`, session lifecycle & `ProgramChrome` |
-| [Sources/PaperPlaneShowcase/PaperPlaneShowcase.md](Sources/PaperPlaneShowcase/PaperPlaneShowcase.md) | 27-demo showcase app for macOS and iOS |
-| [Sources/PaperPlaneCLI/PaperPlaneCLI.md](Sources/PaperPlaneCLI/PaperPlaneCLI.md) | Complete CLI reference & `paperplane add --spm` rules |
-| [Examples/Examples.md](Examples/Examples.md) | Full example apps and screenshots |
-| [Benchmarks/Benchmarks.md](Benchmarks/Benchmarks.md) | Release benchmarks and Apple Silicon baselines |
-| [Development](Docs/Development.md) | SwiftSyntax setup, SDK updates, testing and simulator commands |
-| [Accepted differences](Docs/AcceptedDivergences.md) | Approved exceptions and the programs that demonstrate them |
-| [Docs/Pending.md](Docs/Pending.md) | Known gaps, rejected features, and open items |
-| [SECURITY.md](SECURITY.md) | Security model, sandbox limits & vulnerability reporting |
+| Check language support or diagnose a difference | [Supported Swift and limitations](Docs/SupportedSwift.md) |
+| Browse all 11 example apps and screenshots | [Examples and screenshots](Examples/Examples.md) |
+| Embed SwiftUI views and manage session lifecycles | [PaperPlane](Sources/PaperPlane/PaperPlane.md) |
+| Stream source or grant network and capability access | [Engine](Sources/Engine/Engine.md) |
+| Render PNGs, benchmark, or import a design system | [Command-line tools](Sources/PaperPlaneCLI/PaperPlaneCLI.md) |
+| Understand the compiler, VM, and generated bridge | [Architecture](Docs/Architecture.md) |
+| Inspect full benchmarks and reproduction scripts | [Benchmarks and methodology](Benchmarks/Benchmarks.md) |
+| Review approved behavioral differences | [Accepted differences](Docs/AcceptedDivergences.md) |
+| Build, test, and run iOS simulator checks | [Development](Docs/Development.md) |
+| Review trust boundaries or report a vulnerability | [Security](SECURITY.md) |
 
-## Known Limits & Pre-Release Status
+## Reporting issues
 
-Paper Plane is pre-release (no tagged versions yet; APIs can change between commits). Every program the engine accepts compiles with `swiftc`, with a small set of explicitly documented state/timing differences in [Accepted differences](Docs/AcceptedDivergences.md). See [Pending](Docs/Pending.md) for open issues and [KnownDivergences](Conformance/KnownDivergences) for reproducing programs.
+Include the program, platform, expected behavior, and actual result. Report [security issues privately](SECURITY.md#how-to-report). The project is not reviewing pull requests yet.
 
-## Issues & Contributions
-
-Open an issue with the program source, platform, and expected behavior. Pull requests are not reviewed yet. Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
-
-## License
-
-Paper Plane is available under the [Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE)

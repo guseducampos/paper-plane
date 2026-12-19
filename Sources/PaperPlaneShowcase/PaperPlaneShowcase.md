@@ -1,36 +1,35 @@
 # PaperPlaneShowcase
 
-A native SwiftUI showcase app for macOS and iOS (iPhone simulator) that demonstrates what the Paper Plane interpreter can build and how untrusted, interpreted SwiftUI programs fit naturally inside a host app.
+Use the demo host to run interpreted programs, edit their source and inspect requests to the host. The app uses the same [PaperPlane library](../PaperPlane/PaperPlane.md) as the standalone counter. The editor, catalog, grants and metrics belong to the app.
+
+## Run the app
+
+From a checkout, run `swift run PaperPlaneShowcase` on macOS. For the iPhone simulator, follow the [simulator setup](../../Docs/Development.md#ios-simulator) and run `Scripts/run-showcase-ios.sh`.
+
+Select a demo in the sidebar. On macOS, switch between the full window and an inline card. Use the inspector to edit the program, replay streamed input or check which host actions the program requested.
+
+| [Metal scenes](Metal3DWorldsDemo.swift) | [Options workbench](EngineChallengeDemos.swift) |
+|---|---|
+| ![A black hole drawn with a Metal fragment shader](../../assets/showcase/metal-3d-worlds.png) | ![Charts and a payoff curve in the options workbench](../../assets/showcase/quant-workbench.png) |
+
+## Find a program
+
+| Source | Examples |
+|---|---|
+| [ShowcaseDemos.swift](ShowcaseDemos.swift) | Stream source, send a travel card action through `Host.emit`, grant location, import components and scroll a lazy list. |
+| [IntelligentUIDemos.swift](IntelligentUIDemos.swift) | Explore the bike, scale a recipe, calculate savings, answer a quiz or split a bill. |
+| [EngineChallengeDemos.swift](EngineChallengeDemos.swift) | Edit a shader, simulate orbits, explore graph paths or inspect the options workbench. |
+| [Metal3DWorldsDemo.swift](Metal3DWorldsDemo.swift) | Move the camera around scenes rendered with `MetalShaderView`. |
+| [Example files](../../Examples/Examples.md) | Open standalone programs and check their network requirements. [DemoCatalog.swift](DemoCatalog.swift) selects the files bundled in the demo host. |
+
+## How the host works
 
 ```mermaid
 flowchart LR
-    sidebar["Sidebar / List<br/>Host-fit demos + Examples"] --> host["ShowcaseHost<br/>compileProgram / StreamingCompiler"]
-    host --> session["ProgramSession<br/>Host + HostData + Location"]
-    session --> view["ProgramView<br/>Window or Chat Inline Card"]
-    view --> inspector["Inspector<br/>Source editor, Host events, Metrics"]
+    sidebar["Demo selection"] --> host["ShowcaseHost"]
+    host --> session["ProgramSession"]
+    session --> view["ProgramView"]
+    view --> inspector["Source, events and metrics"]
 ```
 
-The showcase consumes the [PaperPlane library](../PaperPlane/PaperPlane.md) through the same `makeProgramModel()` entry point as an independent host. The demo catalog, editor, grants and metrics live in the app. Neither library depends on them.
-
-## Capabilities demonstrated
-
-- **Host fit (macOS & iPhone):** inline AI chat cards (`ProgramCardSizing.inlineCard`), host-injected local data (`HostData`), host action dispatch (`Host.sendPrompt`, `Host.emit`, `Host.copy`), capability grant/revoke sandboxing (`Location`, `HostData`, `Host`), live `DesignTokens` brand re-skinning, and contained navigation/presentations that never touch the host window.
-- **Interpreter features:** multi-file `[SourceFile]` compilation with shared component libraries, declaration-granularity streaming via `StreamingCompiler`, interactive `Canvas` + `DragGesture` + `SpatialTapGesture`, Swift Charts with `.stride(...)` axis marks and `Date?` selection, lazy 10,000-row lists, and real-world apps from `Examples/` (and `Examples/ios/` bundled on iOS).
-
-## Running
-
-```bash
-swift run PaperPlaneShowcase
-Scripts/run-showcase-ios.sh
-```
-
-## Files
-
-- `ShowcaseApp.swift`: macOS `App` entry point, `NavigationSplitView` sidebar, toolbar controls (layout mode, `DesignTokens` theme switcher, streaming replay, reset, inspector).
-- `ShowcaseHost.swift`: live `ProgramSession` / `ProgramModel` lifecycle, `HostProvider` / `HostDataProvider` / `LocationProvider` bridges, `StreamingCompiler` replay loop, and live source editing.
-- `ShowcaseViews.swift`: detail stage (Window Fill and macOS Chat Thread `.inlineCard` preview) and inspector drawer (Source editor, Host Bridge event log + capability toggles, Metrics).
-- `DemoCatalog.swift`: showcase definitions, curated host-fit demos, GPT-6 Intelligent UI section, and loader for `Examples/`.
-- `ShowcaseDemos.swift`: embedded Swift/SwiftUI source programs for the macOS/iPhone host-fit demos.
-- `EngineChallengeDemos.swift`: high-complexity showcase apps pushing the VM, Metal GPU shaders, multi-file protocols, timers, Canvas, gestures, and Charts (`Metal Shader Studio`, `N-Body Orbit Sandbox`, 2-file `Graph & Pathfinding Studio`, and 3-file `Quant Options Workbench`).
-- `Metal3DWorldsDemo.swift`: flagship `3D Metal Worlds` showcase featuring 4 interactive orbital-camera 3D GPU raymarched scenes (`Gargantua Black Hole` gravitational lensing, `3D Mandelbulb Sovereign`, `Solstice Archipelago` reflective ocean & mountains, and `Obsidian Sanctuary` mirror-floored colonnade) compiled on the fly via `MetalShaderView`.
-- `IntelligentUIDemos.swift`: embedded Swift/SwiftUI programs matching OpenAI's GPT-6 Intelligent UI showcase (7-speed bike simulator with live spinning crank/spokes and power model, Sunday lamb roast scaler, compound savings calculator, interactive study quiz, and group bill splitter).
+[ShowcaseApp.swift](ShowcaseApp.swift) builds the sidebar and toolbar. [ShowcaseHost.swift](ShowcaseHost.swift) owns the session, model and capability providers. It compiles edits and handles streaming replay. [ShowcaseViews.swift](ShowcaseViews.swift) displays the program and inspector.

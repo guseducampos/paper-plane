@@ -49,6 +49,17 @@ private func shownStrings(in root: ViewNode) -> [String] {
     #expect(exampleFiles.count == 11)
 }
 
+@Test func exampleGuideLinksEveryProgramOnBothPlatforms() throws {
+    let guide = try String(contentsOf: examplesFolder.appending(path: "Examples.md"), encoding: .utf8)
+    for program in exampleFiles {
+        let name = program.lastPathComponent
+        for target in [name, "ios/" + name] {
+            let linked = guide.contains("](\(target))")
+            #expect(linked, "Missing source link for \(target)")
+        }
+    }
+}
+
 @Test(arguments: exampleFiles)
 func everyExampleValidatesAndRenders(_ url: URL) throws {
     let compiled = try #require(compiledExample(url))

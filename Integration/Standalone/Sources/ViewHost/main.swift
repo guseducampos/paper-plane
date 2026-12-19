@@ -30,11 +30,9 @@ struct ContentView: View {
 }
 """#
 
-guard case .compiled(let program) = compileProgram(source: source) else {
-    fatalError("Could not compile the counter")
-}
-let session = ProgramSession(program, lazyRows: .onDemand)
-guard let model = session.makeProgramModel() else {
+var card = CardSession()
+card.replace(with: source)
+guard let session = card.session, let model = card.model else {
     fatalError("Could not mount the counter")
 }
 var previous = pixels(of: model)
@@ -53,8 +51,31 @@ for expected in 1...2 {
     }
     previous = current
 }
-let leftAfterClosing = session.close()
-guard leftAfterClosing.liveObjects == 0, leftAfterClosing.liveBytes == 0 else {
+guard let report = card.close(), report.liveObjects == 0, report.liveBytes == 0 else {
     fatalError("The closed session kept program memory")
+}
+card.replace(with: "print(42)")
+guard card.error == "Missing ContentView", card.session == nil else {
+    fatalError("Expected a missing root diagnostic")
+}
+
+card.replace(with: """
+import SwiftUI
+struct ContentView: View {
+    let values = [1, 2]
+    var body: some View { Text(String(values[9])) }
+}
+""")
+guard card.error == "index out of range", card.session == nil else {
+    fatalError("Lost the first render failure")
+}
+
+card.replace(with: source)
+guard card.model != nil, card.error == nil else {
+    fatalError("Could not recover from the failed render")
+}
+card.replace(with: "actor Counter {}")
+guard card.session == nil, card.model == nil, card.error != nil else {
+    fatalError("Rejected source kept the previous card")
 }
 print("Counter reached 2")

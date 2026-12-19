@@ -1,67 +1,50 @@
-# Examples
+# Example programs
 
-Eleven standalone single-file apps that rebuild recognizable screens of well-known SwiftUI apps, Apple samples, and interactive visualizations. All code and data are original.
+Open a program to see its complete Swift source. Each row links to the macOS version first, followed by its iOS variant. The screenshots show the first screen on each platform where a capture is available.
 
-Run or validate any example with `paperplane`:
+## Render an example
+
+Run these commands from the repository root on macOS.
 
 ```sh
-swift build -c release
-.build/release/paperplane render Examples/timeline.swift timeline.png --live
-.build/release/paperplane check Examples/weather.swift --allow-host api.open-meteo.com
+swift run paperplane check Examples/timeline.swift
+swift run paperplane render Examples/timeline.swift timeline.png --live
 ```
 
-A host app embeds an example with `ProgramSession` and `ProgramView`. The three apps that fetch over the network require explicit host grants via `NetworkPolicy(allowedHosts:)` (or `--allow-host` in `paperplane`). Without a grant, each shows its own error state, verified by `Tests/EngineTests/ExamplesTests.swift` and captured in `screenshots/*-host-not-allowed.png`.
+The check exits with status 0. Open `timeline.png` to see the timeline. To interact with a program, [embed its source](../Sources/PaperPlane/PaperPlane.md#embed-a-view) in a host app.
 
 ## Apps
 
-| File | Resembles | Allowed hosts | Main flow |
+| Source | Try this | Network host | Screenshots |
 |---|---|---|---|
-| `timeline.swift` | Mastodon home timeline (Ice Cubes) | none | Boost and favorite posts, open a thread, compose in a sheet |
-| `hacker-news.swift` | Hacker News reader | `hacker-news.firebaseio.com` | Top stories fetched as JSON, story detail with comments, reload, loading and error states |
-| `feed-reader.swift` | NetNewsWire | none | Three-column split view: smart feeds and feeds, articles, reader pane with read/star toggles |
-| `landmarks.swift` | Apple's Landmarks sample | none | Favorites filter, detail view with favorite toggle, featured categories tab |
-| `scrums.swift` | Apple's Scrumdinger sample | none | Meeting cards, detail view, edit sheet, live meeting timer (`.task(id:)` + `Task.sleep`) |
-| `food-truck.swift` | Apple's Food Truck sample | none | Dashboard with stat cards, weekly and top-donuts Swift Charts, searchable orders tab |
-| `weather.swift` | Weather app | `api.open-meteo.com` | Current conditions, 24-hour forecast row, 10-day list, °C / °F toggle |
-| `reminders.swift` | Reminders app | none | Sidebar lists, complete, add, delete, and reorder reminders, new-reminder sheet with due date and priority |
-| `repo-browser.swift` | GitHub repository browser | `api.github.com` | Search field, live JSON results, repository detail with stats |
-| `expenses.swift` | Expense tracker | none | Budget `Gauge`, `Dictionary(grouping:)` totals in a `SectorMark` donut chart, add form, settings tab |
-| `seven-speed-bike.swift` | Interactive 7-speed bike explorer | none | Vector `Canvas` bike with explode slider, subsystem isolation, spinning crank/spokes (`Timer.publish`), braking, hill power model, and 7-gear chart |
+| [timeline](timeline.swift) · [iOS](ios/timeline.swift) | Boost and favorite posts, open a thread, compose in a sheet | none | [macOS](screenshots/timeline.png) · [iOS](screenshots/ios/timeline.png) |
+| [hacker-news](hacker-news.swift) · [iOS](ios/hacker-news.swift) | Top stories fetched as JSON, story detail with comments, reload, loading and error states | `hacker-news.firebaseio.com` | [macOS](screenshots/hacker-news.png) · [iOS](screenshots/ios/hacker-news.png) |
+| [feed-reader](feed-reader.swift) · [iOS](ios/feed-reader.swift) | Three-column split view: smart feeds and feeds, articles, reader pane with read/star toggles | none | [macOS](screenshots/feed-reader.png) · [iOS](screenshots/ios/feed-reader.png) |
+| [landmarks](landmarks.swift) · [iOS](ios/landmarks.swift) | Favorites filter, detail view with favorite toggle, featured categories tab | none | [macOS](screenshots/landmarks.png) · [iOS](screenshots/ios/landmarks.png) |
+| [scrums](scrums.swift) · [iOS](ios/scrums.swift) | Meeting cards, detail view, edit sheet, live meeting timer (`.task(id:)` + `Task.sleep`) | none | [macOS](screenshots/scrums.png) · [iOS](screenshots/ios/scrums.png) |
+| [food-truck](food-truck.swift) · [iOS](ios/food-truck.swift) | Dashboard with stat cards, weekly and top-donuts Swift Charts, searchable orders tab | none | [macOS](screenshots/food-truck.png) · [iOS](screenshots/ios/food-truck.png) |
+| [weather](weather.swift) · [iOS](ios/weather.swift) | Current conditions, 24-hour forecast row, 10-day list, °C / °F toggle | `api.open-meteo.com` | [macOS](screenshots/weather.png) · [iOS](screenshots/ios/weather.png) |
+| [reminders](reminders.swift) · [iOS](ios/reminders.swift) | Sidebar lists, complete, add, delete, and reorder reminders, new-reminder sheet with due date and priority | none | [macOS](screenshots/reminders.png) · [iOS](screenshots/ios/reminders.png) |
+| [repo-browser](repo-browser.swift) · [iOS](ios/repo-browser.swift) | Search field, live JSON results, repository detail with stats | `api.github.com` | [macOS](screenshots/repo-browser.png) · [iOS](screenshots/ios/repo-browser.png) |
+| [expenses](expenses.swift) · [iOS](ios/expenses.swift) | Budget `Gauge`, `Dictionary(grouping:)` totals in a `SectorMark` donut chart, add form, settings tab | none | [macOS](screenshots/expenses.png) · [iOS](screenshots/ios/expenses.png) |
+| [seven-speed-bike](seven-speed-bike.swift) · [iOS](ios/seven-speed-bike.swift) | Vector `Canvas` bike with explode slider, subsystem isolation, spinning crank/spokes (`Timer.publish`), braking, hill power model, and 7-gear chart | none | [macOS](screenshots/seven-speed-bike.png) |
 
-Screenshots of each app's first screen are in `screenshots/` (macOS, rendered with `paperplane render --live`) and `screenshots/ios/` (iOS simulator, rendered by `Scripts/test-ios.sh`).
+## Network access
 
-## macOS & iOS Coverage
+To fetch data, the host must supply a [network grant](../Sources/Engine/Engine.md#network). The CLI uses `--allow-host` for validation and headless execution only. Screenshots produced by `render` keep network access disabled. This command checks the weather example without fetching a forecast.
 
-- **Unchanged first drafts:** All 10 macOS first-draft apps in `Examples/first-drafts/` and all 10 iPhone first-draft apps in `Examples/ios/first-drafts/` pass `paperplane check` unchanged (`10/10` on macOS, `10/10` on iOS).
-- **40-app prototype census:** `Scripts/census.sh [macos|ios]` checks 40 additional SwiftUI prototypes in `Examples/census/`, passing `32/40` on macOS and `37/40` on iOS (the remaining rejections are deliberate platform or safety limits such as `ColorPicker` and iOS-only APIs on macOS).
-- **iOS simulator verification:**
-  ```sh
-  Scripts/run-ios.sh Examples/ios/timeline.swift timeline.png
-  .build/release/paperplane check Examples/ios/first-drafts/landmarks.swift --platform ios
-  ```
-  `Scripts/test-ios.sh compare` builds each app in `Scripts/ios-programs/compared.json` with `swiftc` for the iOS simulator, drives both the compiled app and `PaperPlaneHost` through `IOSDriver`, and compares stdout and screenshots pixel for pixel (allowing up to 16 pixels of Liquid Glass variance).
+```sh
+swift run paperplane check Examples/weather.swift --allow-host api.open-meteo.com
+```
 
-## Under the Conformance Harness
+With no grant, the apps show their own error screens. See [Weather](screenshots/weather-host-not-allowed.png), [Hacker News](screenshots/hacker-news-host-not-allowed.png) and [Repository browser](screenshots/repo-browser-host-not-allowed.png).
 
-- `Conformance/Interactive/example-*.swift` replays each app's main flow against a compiled `swiftc` build (except `feed-reader` and `reminders`, which use `NavigationSplitView` and are verified by `ExamplesTests`).
-- `Conformance/Rendered/Apps/Examples/` compares the first screen of `timeline`, `food-truck`, and `expenses` pixel for pixel against `swiftc`.
-- Network-fetching comparison copies read their JSON from string literals so tests stay deterministic and never hit external servers.
+## What the tests cover
 
-## Timings
+- [Engine tests](../Tests/EngineTests/ExamplesTests.swift) check that every macOS example validates, builds a root view and releases its objects. They also check the error screens for missing network grants.
+- [Interactive comparisons](../Conformance/Interactive) replay the main flows in expenses, food truck, Hacker News, landmarks, repository browser, scrums, timeline and weather against native builds. Network fixtures use local JSON.
+- [First-screen comparisons](../Conformance/Rendered/Apps/Examples) cover timeline, food truck and expenses. The [iOS simulator suite](../Docs/Development.md#ios-simulator) has its own [program list](../Scripts/ios-programs/compared.json) and screenshot tolerances.
 
-Release medians on Apple Silicon (`paperplane bench`). `Cold check` includes CLI process startup; `Compile` is parse, resolve, and emit.
+To check the original drafts, see the [macOS](first-drafts) and [iOS](ios/first-drafts) folders. Run `Scripts/census.sh macos` or `Scripts/census.sh ios` for the separate [prototype collection](census).
 
-| App | Lines | Cold `check` | Compile | First view | First frame | Press to frame | Longest stall |
-|---|---|---|---|---|---|---|---|
-| `timeline.swift` | 212 | 23 ms | 2.74 ms | 0.11 ms | 12.9 ms | 5.3 ms | 30.9 ms |
-| `hacker-news.swift` (literal) | 212 | 30 ms | 2.63 ms | 0.02 ms | 2.1 ms | — | — |
-| `feed-reader.swift` | 188 | 20 ms | 2.88 ms | 0.15 ms | 28.7 ms | — | — |
-| `landmarks.swift` | 198 | 23 ms | 2.35 ms | 0.15 ms | 17.1 ms | 5.6 ms | 3.5 ms |
-| `scrums.swift` | 257 | 24 ms | 3.69 ms | 0.07 ms | 4.9 ms | 13.5 ms | 8.9 ms |
-| `food-truck.swift` | 223 | 20 ms | 3.21 ms | 0.37 ms | 23.4 ms | — | — |
-| `weather.swift` (literal) | 206 | 25 ms | 2.92 ms | 0.05 ms | 2.5 ms | — | — |
-| `reminders.swift` | 193 | 20 ms | 2.91 ms | 0.04 ms | 16.3 ms | — | — |
-| `repo-browser.swift` (literal) | 201 | 24 ms | 2.98 ms | 0.07 ms | 8.4 ms | 5.7 ms | 35.5 ms |
-| `expenses.swift` | 194 | 20 ms | 3.27 ms | 0.16 ms | 19.8 ms | — | — |
-
-`paperplane bench` measures the first frame before any `.task` runs, so fetching apps report their loading state first frame. In every app, the engine's own view build stays under `0.4 ms`; frames over `16 ms` reflect SwiftUI/AppKit container layout (split views, tabs, charts, sheets).
+See [example timings](../Benchmarks/Benchmarks.md#example-programs) for the measured workloads.
