@@ -80,4 +80,16 @@ else
     echo "Machine.run: no conditional select feeds an instruction pointer"
 fi
 
+binary=${VM_BINARY:-.build/release/paperplane}
+if [[ -f "$binary" ]]; then
+    text_start=$(xcrun llvm-objdump --section-headers "$binary" | /usr/bin/awk '$2 == "__text" { print $4 }')
+    run_address=$(nm "$binary" | /usr/bin/awk -v symbol="$run_symbol" '$3 == symbol { print $1 }')
+    if [[ "$run_address" == "$text_start" ]]; then
+        echo "Machine.run: linked first, where its speed does not depend on other code"
+    else
+        echo "Machine.run is linked at ${run_address:-no address}, not at the start of the code ($text_start), so other code can change its speed. Check Scripts/perf/hot-loop.order" >&2
+        failed=1
+    fi
+fi
+
 exit $failed

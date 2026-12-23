@@ -29,10 +29,14 @@ let minimumMacOSVersion = "26.0"
 let minimumIOSVersion = "26.0"
 let macOSSDKVersion = "27.2"
 
-let recordsSDKVersion: [LinkerSetting] = [
+let executableLinking: [LinkerSetting] = [
     .unsafeFlags(
         ["-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", minimumMacOSVersion, "-Xlinker", macOSSDKVersion],
         .when(platforms: [.macOS])
+    ),
+    .unsafeFlags(
+        ["-Xlinker", "-order_file", "-Xlinker", "\(Context.packageDirectory)/Scripts/perf/hot-loop.order"],
+        .when(platforms: [.macOS], configuration: .release)
     ),
 ]
 
@@ -71,7 +75,7 @@ let package = Package(
             name: "PaperPlaneCLI",
             dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot"],
             exclude: documentation("PaperPlaneCLI"),
-            linkerSettings: recordsSDKVersion
+            linkerSettings: executableLinking
         ),
         .target(name: "IOSDriver", exclude: documentation("IOSDriver")),
         .target(name: "Capabilities", exclude: documentation("Capabilities")),
@@ -80,7 +84,7 @@ let package = Package(
             name: "PaperPlaneShowcase",
             dependencies: ["PaperPlane"],
             exclude: documentation("PaperPlaneShowcase"),
-            linkerSettings: recordsSDKVersion
+            linkerSettings: executableLinking
         ),
         .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation("BindingGeneratorTests")),
         .target(name: "TestBootstrap", path: "Tests/TestBootstrap", exclude: documentation("TestBootstrap")),
