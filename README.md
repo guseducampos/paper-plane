@@ -16,7 +16,7 @@ Swift 6.4 · macOS 26+ & iOS 26+ · Apache-2.0 · Pre-release
 
 Paper Plane is an embeddable Swift package for macOS and iOS. It parses, statically resolves, and compiles a [subset of Swift](Docs/SupportedSwift.md) to bytecode inside your app in milliseconds, runs it on a suspendable VM, and renders **real native SwiftUI views** without invoking `swiftc` on the supplied source.
 
-Use **Engine** to validate or run programs without a UI. Use **PaperPlane** to embed interactive SwiftUI views inside your app.
+Use **Engine** to validate or run programs without a UI. Use **PaperPlane** to embed interactive SwiftUI views inside your app. Use **PaperPlaneAgent** to let a language model write those views and drive your app through typed, user-approved tools.
 
 ## Showcase
 
@@ -41,6 +41,12 @@ Every screen below is a plain SwiftUI source file interpreted live inside `Paper
     <td align="center" width="50%">
       <img src="assets/showcase/quant-workbench.png" alt="Quant Options Workbench in PaperPlaneShowcase on macOS"><br>
       <sub><b>Quant Options Workbench</b> — 3-file Black-Scholes, Monte Carlo Charts &amp; <code>Canvas</code> scrubber (<a href="Sources/PaperPlaneShowcase/EngineChallengeDemos.swift">source</a>)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="assets/showcase/booking-agent.png" alt="Booking Agent card with the app's approval panel in PaperPlaneShowcase on macOS" width="60%"><br>
+      <sub><b>Booking Agent</b> — a scripted model writes the card, the card searches and books through JSON tools, and the app asks before it books (<a href="Sources/PaperPlaneShowcase/BookingAgentDemo.swift">source</a>)</sub>
     </td>
   </tr>
 </table>
@@ -95,6 +101,8 @@ Results vary by workload — for example, React reaches the first frame ahead of
 
 - **Native Swift & SwiftUI** — `@State`, `@Binding`, `@Observable`, `@Environment`, `@ViewBuilder`, generics, protocols, `ViewModifier`, `async`/`await`, `.task`, timers, Swift Charts, `Canvas`, gestures, `MetalShaderView`, and on-demand lazy rows. See [Supported Swift and limitations](Docs/SupportedSwift.md).
 - **Streaming compilation** — `StreamingCompiler` parses and compiles completed top-level declarations as source arrives so hosts can render progressive previews while an agent streams code. See [Stream source](Sources/Engine/Engine.md#stream-source).
+- **Typed tools for agents** — describe your app's data and actions in one JSON manifest. Generated cards call them with `Host.call`, get JSON back, and follow live values with `HostData.next`. The engine checks names while compiling and JSON in both directions, and asks your app before an action runs unless you say otherwise. See [Host manifest](Sources/Engine/Engine.md#host-manifest).
+- **Agent loop** — `PaperPlaneAgent` works with any model that streams text. It writes the instructions from your manifest, streams the reply into a live card, sends compile errors back for repair, and reports the card's state and results on the next turn. See [PaperPlaneAgent](Sources/PaperPlaneAgent/PaperPlaneAgent.md).
 - **Sandboxed by default** — programs start with no network, location, or host bridge access. Hosts explicitly grant allowlisted `NetworkPolicy` domains and capability providers (`Location`, `HostData`, `Host`). Execution enforces step, stack, memory, task, timer, and presentation budgets. When untrusted UI shares a window with host controls, pass `chrome: .contained` on iOS and clip with `cardSizing: .inlineCard`. See [host safeguards](SECURITY.md#embedding-untrusted-views).
 - **Design-system packages (`.paperplane`)** — import self-contained SwiftPM component libraries and their processed assets (`.xcstrings`, `.lproj`, color sets, image sets) via `bundle: .module`. See [Import a design system](Sources/PaperPlaneCLI/PaperPlaneCLI.md#import-a-design-system).
 - **Differential conformance testing** — selected programs are compared against `swiftc` builds on macOS and iOS for output, rendered pixels, and interactive flows. Known compatibility gaps and approved differences are tracked in [Supported Swift and limitations](Docs/SupportedSwift.md#compatibility-with-swift).
@@ -131,6 +139,7 @@ In Xcode, add `https://github.com/guseducampos/paper-plane.git` (`main` branch) 
 |---|---|
 | Run Swift without a UI | `.product(name: "Engine", package: "paper-plane")` |
 | Embed interactive SwiftUI *(re-exports `Engine`)* | `.product(name: "PaperPlane", package: "paper-plane")` |
+| Let a language model write and drive the cards | `.product(name: "PaperPlaneAgent", package: "paper-plane")` |
 
 ### Run a program
 
@@ -154,6 +163,67 @@ case .trapped(let trap):
 
 The program prints `42`. A rejection means compilation failed; a trap means execution stopped. Use [`compileProgram`](Sources/Engine/Engine.md#compile-a-program) to validate source without running it.
 
+### Let a model write and drive a card
+
+Describe what your app offers once. `PaperPlaneAgent` turns it into instructions for the model, checks it when the card compiles, and checks the JSON when the card runs:
+
+```swift
+import PaperPlane
+import PaperPlaneAgent
+
+let toolbox = try AgentToolbox(
+    manifest: HostManifest(json: """
+    {
+      "actions": {
+        "book_flight": {
+          "description": "Books a flight",
+          "input": {"type": "object", "properties": {"flight": {"type": "string"}}, "required": ["flight"]},
+          "output": {"type": "object", "properties": {"confirmation": {"type": "string"}}, "required": ["confirmation"]}
+        }
+      }
+    }
+    """),
+    tools: ["book_flight": { call in
+        .object(["confirmation": .string("QX7 for \(call.input["flight"]?.string ?? "")")])
+    }],
+    approve: { call in await askTheUser(about: call) }
+)
+
+let conversation = AgentConversation(model: myModel, toolbox: toolbox)
+for try await update in conversation.send("Book flight TP 204") {
+    if case .card(let card) = update {
+        show(ProgramSession(card.program, capabilities: toolbox.capabilities()))
+    }
+}
+```
+
+`myModel` is your adapter to any provider that streams text. `askTheUser` and `show` are your app's own UI. The card the model writes calls the tool like any async Swift function:
+
+```swift
+let reply = try await Host.call("book_flight", payload: JSONEncoder().encode(BookFlightInput(flight: "TP 204")))
+status = try JSONDecoder().decode(BookFlightOutput.self, from: reply).confirmation
+```
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant App as Your app
+    participant Model
+    participant Card as Live card
+    User->>App: "Book flight TP 204"
+    App->>Model: instructions and message
+    Model-->>App: text and a Swift card, streamed
+    App->>Card: compile, repair if needed, show
+    User->>Card: taps Book
+    Card->>App: Host.call("book_flight", JSON)
+    App->>User: Allow this action?
+    User-->>App: Approve
+    App-->>Card: checked JSON reply
+    App->>Model: card state and results, with the next message
+```
+
+Follow the [PaperPlaneAgent guide](Sources/PaperPlaneAgent/PaperPlaneAgent.md#connect-a-model) to write the adapter, or select **Booking Agent** in the [demo host](Sources/PaperPlaneShowcase/PaperPlaneShowcase.md) to see it run offline. So far it has been tested with scripted replies, not with a live model.
+
 ### Embed a view or try the standalone examples
 
 Follow the [inline card example](Sources/PaperPlane/PaperPlane.md#embed-a-view) for a complete `InterpretedCard` view with session ownership, containment, and error handling.
@@ -174,6 +244,7 @@ swift run --package-path Integration/Standalone ViewHost
 | Check language support or diagnose a difference | [Supported Swift and limitations](Docs/SupportedSwift.md) |
 | Browse all 11 example apps and screenshots | [Examples and screenshots](Examples/Examples.md) |
 | Embed SwiftUI views and manage session lifecycles | [PaperPlane](Sources/PaperPlane/PaperPlane.md) |
+| Connect a language model, its tools and approvals | [PaperPlaneAgent](Sources/PaperPlaneAgent/PaperPlaneAgent.md) |
 | Stream source or grant network and capability access | [Engine](Sources/Engine/Engine.md) |
 | Render PNGs, benchmark, or import a design system | [Command-line tools](Sources/PaperPlaneCLI/PaperPlaneCLI.md) |
 | Understand the compiler, VM, and generated bridge | [Architecture](Docs/Architecture.md) |

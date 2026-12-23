@@ -6,7 +6,7 @@ unset PAPER_PLANE_SWIFTSYNTAX_FRAMEWORKS
 
 package=Integration/Standalone
 scratch=$PWD/.build/standalone-check
-modulesAConsumerNeverBuilds=(EngineHarness ViewSnapshot IOSDriver BindingGenerator Capabilities TestBootstrap PaperPlaneHost PaperPlaneShowcase PaperPlaneCLI bindgen)
+modulesAConsumerNeverBuilds=(EngineHarness ViewSnapshot IOSDriver BindingGenerator Capabilities TestBootstrap PaperPlaneHost PaperPlaneShowcase PaperPlaneCLI PaperPlaneAgent bindgen)
 uiFrameworks='/(SwiftUI|SwiftUICore|AppKit|UIKit|Charts)\.framework/'
 
 fail() {

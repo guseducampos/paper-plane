@@ -4,6 +4,7 @@ import Foundation
 enum IntelligentUIDemos {
     static func all(compact: Bool) -> [ShowcaseDemo] {
         [
+            BookingAgentDemo.demo(),
             sevenSpeedBike(compact: compact),
             sundayLambRoast(),
             compoundSavingsCalculator(),

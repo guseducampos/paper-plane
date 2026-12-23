@@ -12,10 +12,15 @@ Select a demo in the sidebar. On macOS, switch between the full window and an in
 |---|---|
 | ![A black hole drawn with a Metal fragment shader](../../assets/showcase/metal-3d-worlds.png) | ![Charts and a payoff curve in the options workbench](../../assets/showcase/quant-workbench.png) |
 
+The **Booking Agent** demo, first under Intelligent UI, shows the whole agent loop. Pick a flight, press Book, and approve or cancel in the panel the app draws outside the card. The gate then updates by itself, and "Ask about baggage" sends the card's state back with the question. Open it directly with `swift run PaperPlaneShowcase --demo booking-agent`.
+
+![The booking card with the app's approval panel](../../assets/showcase/booking-agent.png)
+
 ## Find a program
 
 | Source | Examples |
 |---|---|
+| [BookingAgentDemo.swift](BookingAgentDemo.swift) | Search flights, approve a booking, watch the gate change and ask a follow-up. A scripted model writes the card, so it runs offline. |
 | [ShowcaseDemos.swift](ShowcaseDemos.swift) | Stream source, send a travel card action through `Host.emit`, grant location, import components and scroll a lazy list. |
 | [IntelligentUIDemos.swift](IntelligentUIDemos.swift) | Explore the bike, scale a recipe, calculate savings, answer a quiz or split a bill. |
 | [EngineChallengeDemos.swift](EngineChallengeDemos.swift) | Edit a shader, simulate orbits, explore graph paths or inspect the options workbench. |
@@ -33,3 +38,5 @@ flowchart LR
 ```
 
 [ShowcaseApp.swift](ShowcaseApp.swift) builds the sidebar and toolbar. [ShowcaseHost.swift](ShowcaseHost.swift) owns the session, model and capability providers. It compiles edits and handles streaming replay. [ShowcaseViews.swift](ShowcaseViews.swift) displays the program and inspector.
+
+For a demo with an `AgentScript`, `ShowcaseHost` starts an [agent conversation](../PaperPlaneAgent/PaperPlaneAgent.md) instead of compiling the source directly. The approval panel is drawn by the app below the program, and the inspector logs each decision. Replace `ScriptedAgentModel` with your own `AgentModel` to connect a real model.

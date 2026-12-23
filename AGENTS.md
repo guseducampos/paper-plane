@@ -1,6 +1,6 @@
 # Paper Plane
 
-Paper Plane interprets agent-generated Swift and renders real SwiftUI inside a host app without compiling the program with `swiftc`. Build the interpreter first. Chat UI and agent integration come later. Prioritize SwiftUI, Swift Charts, state, API calls and location. Keep the engine independent of the showcase and usable from macOS and iOS hosts.
+Paper Plane interprets agent-generated Swift and renders real SwiftUI inside a host app without compiling the program with `swiftc`. Build the interpreter first. `PaperPlaneAgent` connects a model to it without depending on a provider. Chat UI belongs to hosts. Prioritize SwiftUI, Swift Charts, state, API calls and location. Keep the engine independent of the showcase and usable from macOS and iOS hosts.
 
 ## Toolchain
 
@@ -93,7 +93,7 @@ Use these guides when you need clarification on how a part of the engine works.
 | Builds, SDK updates, simulator | [Development](Docs/Development.md) |
 | Syntax, language support, modules | [Parse](Sources/EngineParse/EngineParse.md), [Resolve](Sources/EngineResolve/EngineResolve.md), [Compile](Sources/EngineCompile/EngineCompile.md) |
 | Execution, state, rendering | [VM](Sources/EngineVM/EngineVM.md), [SwiftUI](Sources/EngineSwiftUI/EngineSwiftUI.md), [Accepted differences](Docs/AcceptedDivergences.md) |
-| Host integration, capabilities | [Engine](Sources/Engine/Engine.md), [PaperPlane](Sources/PaperPlane/PaperPlane.md), [Capability contract](Docs/Architecture.md#capabilities) |
+| Host integration, capabilities, agents | [Engine](Sources/Engine/Engine.md), [PaperPlane](Sources/PaperPlane/PaperPlane.md), [PaperPlaneAgent](Sources/PaperPlaneAgent/PaperPlaneAgent.md), [Capability contract](Docs/Architecture.md#capabilities) |
 | Generated APIs, design systems | [Binding generator](Sources/BindingGenerator/BindingGenerator.md), [Packages](Docs/Architecture.md#design-system-packages) |
 | Hot paths, speed or memory settings | [High-performance Swift skill](.agents/skills/high-performance-swift/SKILL.md) and [benchmarks](Benchmarks/Benchmarks.md) |
 | Test harness and snapshots | [Conformance tests](Tests/ConformanceTests/ConformanceTests.md), [Harness](Sources/EngineHarness/EngineHarness.md), [Snapshots](Sources/ViewSnapshot/ViewSnapshot.md) |

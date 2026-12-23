@@ -1,4 +1,5 @@
 import PaperPlane
+import PaperPlaneAgent
 import Foundation
 import SwiftUI
 #if canImport(AppKit)
@@ -79,6 +80,8 @@ public enum BrandTheme: String, CaseIterable, Identifiable, Sendable {
 public struct HostEventEntry: Identifiable, Sendable {
     public enum Kind: String, Sendable {
         case prompt = "Host.sendPrompt"
+        case call = "Host.call"
+        case agent = "Agent"
         case emit = "Host.emit"
         case copy = "Host.copy"
         case refusal = "CapabilityRefusal"
@@ -145,11 +148,18 @@ public final class ShowcaseHost: ObservableObject {
     @Published public var grantHostActions = true
     @Published public var grantNetwork = true
 
+    @Published var agentText = ""
+    @Published var agentAnswers: [Int: String] = [:]
+    @Published var pendingApproval: PendingApproval?
+
     public private(set) var currentDemo: ShowcaseDemo?
-    private var session: ProgramSession?
+    private(set) var session: ProgramSession?
     private var streamedSessions: [ProgramSession] = []
     private var streamingTask: Task<Void, Never>?
     private var outputPollTask: Task<Void, Never>?
+    private var agentTask: Task<Void, Never>?
+    private var toolbox: AgentToolbox?
+    private var conversation: AgentConversation?
 
     public init() {}
 
@@ -165,7 +175,10 @@ public final class ShowcaseHost: ObservableObject {
         stdoutLines = []
         streaming = StreamingTelemetry()
         appendEvent(.system, "Loaded \(demo.title) (\(demo.files.count) \(demo.files.count == 1 ? "file" : "files"))")
-        if demo.autoStreamOnSelect {
+        endConversation()
+        if let script = demo.agent {
+            beginConversation(script, prompt: demo.chatPrompt)
+        } else if demo.autoStreamOnSelect {
             replayStreaming()
         } else {
             compileAndRun(files: demo.files)
@@ -187,7 +200,12 @@ public final class ShowcaseHost: ObservableObject {
         chatFollowUps = []
         stdoutLines = []
         streaming = StreamingTelemetry()
-        compileAndRun(files: demo.files)
+        endConversation()
+        if let script = demo.agent {
+            beginConversation(script, prompt: demo.chatPrompt)
+        } else {
+            compileAndRun(files: demo.files)
+        }
     }
 
     public func applyCapabilityToggles() {
@@ -234,7 +252,7 @@ public final class ShowcaseHost: ObservableObject {
         )
         appendEvent(.stream, "Started StreamingCompiler replay for \(entry.name) (\(totalBytes) bytes)")
 
-        let compiler = StreamingCompiler(libraries: libraries, entryName: entry.name)
+        let compiler = StreamingCompiler(libraries: libraries, entryName: entry.name, manifest: toolbox?.manifest)
         let lines = entry.content.split(separator: "\n", omittingEmptySubsequences: false).map { String($0) + "\n" }
 
         streamingTask = Task { @MainActor in
@@ -367,7 +385,7 @@ public final class ShowcaseHost: ObservableObject {
 
     private func compileAndRun(files: [SourceFile]) {
         outputPollTask?.cancel()
-        let timed = compileProgramTimed(files: files)
+        let timed = compileProgramTimed(files: files, manifest: toolbox?.manifest)
         compileTimings = timed.timings
         switch timed.result {
         case .rejected(let diags):
@@ -445,6 +463,16 @@ public final class ShowcaseHost: ObservableObject {
             locationAccess = .none
         }
 
+        if let toolbox {
+            let granted = toolbox.capabilities()
+            return CapabilityAccess(
+                location: locationAccess,
+                hostData: grantHostData ? granted.hostData : .none,
+                host: grantHostActions ? granted.host : .none,
+                manifest: granted.manifest
+            )
+        }
+
         let hostDataMap = currentDemo?.defaultHostData ?? [:]
         let hostDataAccess: HostDataAccess = grantHostData
             ? .granted(FixedHostDataProvider(strings: hostDataMap))
@@ -471,6 +499,7 @@ public final class ShowcaseHost: ObservableObject {
         case .prompt(let text):
             chatFollowUps.append(text)
             appendEvent(.prompt, text)
+            answerFollowUp(text, at: chatFollowUps.count - 1)
         case .emit(let name, let payload):
             appendEvent(.emit, "\(name) → \(payload)")
             if name == "replay-stream" {
@@ -487,6 +516,109 @@ public final class ShowcaseHost: ObservableObject {
         }
     }
 
+    private func beginConversation(_ script: AgentScript, prompt: String) {
+        _ = session?.close()
+        session = nil
+        model = nil
+        diagnostics = []
+        runtimeFailure = nil
+        do {
+            let toolbox = try script.toolbox(
+                approve: { [weak self] call in await self?.askForApproval(of: call) ?? false },
+                onAction: { [weak self] action in
+                    Task { @MainActor in self?.handleHostAction(action) }
+                }
+            )
+            let model = ScriptedAgentModel(replies: script.replies, chunkLength: 48, pause: .milliseconds(12))
+            self.toolbox = toolbox
+            conversation = AgentConversation(model: model, toolbox: toolbox)
+        } catch {
+            appendEvent(.agent, "The demo is not set up correctly: \(error)")
+            return
+        }
+        streaming.isStreaming = true
+        streaming.status = "The scripted model is answering"
+        ask(prompt, card: nil) { [weak self] text in self?.agentText += text }
+    }
+
+    private func endConversation() {
+        agentTask?.cancel()
+        agentTask = nil
+        pendingApproval?.decide(false)
+        toolbox = nil
+        conversation = nil
+        agentText = ""
+        agentAnswers = [:]
+    }
+
+    private func answerFollowUp(_ text: String, at index: Int) {
+        guard conversation != nil else { return }
+        let report = CardReport(state: session?.stateSnapshot() ?? StateSnapshot(), failure: session?.failure?.message)
+        appendEvent(.agent, "Sent the question with the card's state: \(report.state.json.text())")
+        ask(text, card: report) { [weak self] piece in self?.agentAnswers[index, default: ""] += piece }
+    }
+
+    private func ask(_ text: String, card: CardReport?, onText: @escaping @MainActor (String) -> Void) {
+        guard let conversation else { return }
+        agentTask?.cancel()
+        agentTask = Task { @MainActor [weak self] in
+            var shownSource: String?
+            do {
+                for try await update in conversation.send(text, card: card) {
+                    guard let self, !Task.isCancelled else { return }
+                    switch update {
+                    case .text(let piece):
+                        onText(piece)
+                    case .card(let card):
+                        streaming.streamedBytes = card.source.utf8.count
+                        streaming.status = card.isComplete ? "Card ready" : "Showing the card while it streams"
+                        guard card.source.trimmingCharacters(in: .whitespacesAndNewlines) != shownSource else { continue }
+                        shownSource = card.source.trimmingCharacters(in: .whitespacesAndNewlines)
+                        withAnimation(.easeInOut(duration: 0.22)) { mount(compiled: card.program) }
+                    case .repairing(let attempt, let problems):
+                        appendEvent(.agent, "Asked for repair \(attempt): \(problems.first?.item ?? "")")
+                    case .cardFailed(let problems):
+                        appendEvent(.agent, "The card did not compile: \(problems.first?.item ?? "")")
+                        guard shownSource != nil else { continue }
+                        _ = session?.close()
+                        session = nil
+                        model = nil
+                    }
+                }
+            } catch {
+                self?.appendEvent(.agent, "The answer stopped: \(error)")
+            }
+            guard !Task.isCancelled else { return }
+            self?.streaming.isStreaming = false
+        }
+    }
+
+    func askForApproval(of call: HostCall) async -> Bool {
+        let id = UUID()
+        let description = toolbox?.manifest.actions[call.name]?.description ?? call.name
+        let isApproved = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                pendingApproval?.decide(false)
+                guard !Task.isCancelled else {
+                    continuation.resume(returning: false)
+                    return
+                }
+                pendingApproval = PendingApproval(id: id, title: description, call: call) { [weak self] decision in
+                    guard self?.pendingApproval?.id == id else { return }
+                    self?.pendingApproval = nil
+                    continuation.resume(returning: decision)
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let pending = self?.pendingApproval, pending.id == id else { return }
+                pending.decide(false)
+            }
+        }
+        appendEvent(.call, "\(call.name) \(isApproved ? "approved" : "declined"): \(call.input.text())")
+        return isApproved
+    }
+
     private func appendEvent(_ kind: HostEventEntry.Kind, _ detail: String) {
         events.insert(HostEventEntry(kind: kind, detail: detail), at: 0)
         if events.count > 100 {
@@ -496,5 +628,27 @@ public final class ShowcaseHost: ObservableObject {
 
     public var liveTaskCount: Int {
         session?.liveTaskCount ?? 0
+    }
+}
+
+struct PendingApproval: Identifiable {
+    static let readingTime = Duration.milliseconds(600)
+
+    let id: UUID
+    let shownAt = ContinuousClock.now
+    let title: String
+    let call: HostCall
+    let decide: @MainActor (Bool) -> Void
+
+    var canBeApprovedAt: ContinuousClock.Instant { shownAt + Self.readingTime }
+
+    @MainActor
+    func approve(at time: ContinuousClock.Instant = .now) {
+        guard time >= canBeApprovedAt else { return }
+        decide(true)
+    }
+
+    var details: [(name: String, value: String)] {
+        (call.input.object ?? [:]).sorted { $0.key < $1.key }.map { ($0.key, $0.value.string ?? $0.value.text()) }
     }
 }

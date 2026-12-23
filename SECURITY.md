@@ -11,11 +11,20 @@ The host controls two separate boundaries.
 
 The [inline card example](Sources/PaperPlane/PaperPlane.md#embed-a-view) uses both controls. Keep permission prompts in the host. Grant only the [network destinations](Sources/Engine/Engine.md#network) and [capabilities](Sources/Engine/Engine.md#capabilities) the program needs. Both are denied by default.
 
+## Connecting a model
+
+A card can only ask. The host decides what runs.
+
+- **Approval.** Every `Host.call` needs the user's approval unless the [manifest](Sources/Engine/Engine.md#host-manifest) sets `"requiresApproval": false`. Set it only for actions that are safe to run unasked, such as a search. Show the action and its input outside the card, and keep Approve disabled for a moment when the request changes.
+- **Checked input.** The host's `approve` and its tool receive the same JSON, checked against the manifest. Validate what the schema cannot express, such as prices or ownership, in the tool.
+- **What the model sees.** `PaperPlaneAgent` sends the card's state, tool results and tool error messages back to the model. Keep secrets out of them. Treat a snapshot as untrusted text: it holds whatever the program computed.
+
 ## What to report
 
 Report it privately when a program can do any of these:
 
 - Reach a file, a process, the network, the location or host data without a grant from the host, or reach a network host outside its allowlist.
+- Run a host action that needs approval without it, or with input other than what the host was shown.
 - Read the host app's resources, secrets or `UserDefaults`, or open a URL by itself.
 - Crash the host app, or keep running past the limits on steps, call depth and memory.
 - Hold the main thread so the host stops responding.

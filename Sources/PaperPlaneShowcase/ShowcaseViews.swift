@@ -15,7 +15,19 @@ struct ShowcaseDetailStage: View {
             }
             stageBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .bottom) { approvalPanel }
+                .animation(.snappy, value: host.pendingApproval?.id)
                 .background(stageBackground)
+        }
+    }
+
+    @ViewBuilder
+    private var approvalPanel: some View {
+        if let approval = host.pendingApproval {
+            ApprovalPanel(approval: approval)
+                .id(approval.id)
+                .padding(16)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 
@@ -194,6 +206,12 @@ struct ShowcaseDetailStage: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
+                        if !host.agentText.isEmpty {
+                            Text(host.agentText.trimmingCharacters(in: .whitespacesAndNewlines))
+                                .font(.body)
+                                .textSelection(.enabled)
+                        }
+
                         Group {
                             if let model = host.model {
                                 ProgramView(
@@ -231,7 +249,7 @@ struct ShowcaseDetailStage: View {
                 .padding(.trailing, 4)
                 #endif
 
-                ForEach(Array(host.chatFollowUps.enumerated()), id: \.offset) { _, prompt in
+                ForEach(Array(host.chatFollowUps.enumerated()), id: \.offset) { index, prompt in
                     HStack {
                         Spacer(minLength: 90)
                         VStack(alignment: .trailing, spacing: 3) {
@@ -245,6 +263,13 @@ struct ShowcaseDetailStage: View {
                                 .background(Color.accentColor.opacity(0.88), in: RoundedRectangle(cornerRadius: 16))
                                 .foregroundStyle(.white)
                         }
+                    }
+                    if let answer = host.agentAnswers[index] {
+                        Text(answer)
+                            .font(.body)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: 520, alignment: .leading)
+                            .padding(.leading, 36)
                     }
                 }
             }
@@ -370,6 +395,42 @@ struct ShowcaseDetailStage: View {
         let ms = Double(duration.components.seconds) * 1000.0
             + Double(duration.components.attoseconds) / 1e15
         return String(format: "%.2f ms", ms)
+    }
+}
+
+struct ApprovalPanel: View {
+    let approval: PendingApproval
+    @State private var canApprove = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Allow this action?", systemImage: "hand.raised.fill")
+                .font(.headline)
+            Text(approval.title)
+                .font(.subheadline)
+            ForEach(approval.details, id: \.name) { detail in
+                LabeledContent(detail.name, value: detail.value)
+                    .font(.callout)
+                    .lineLimit(3)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { approval.decide(false) }
+                    .buttonStyle(.bordered)
+                Button("Approve") { approval.approve() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canApprove)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: 420)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(.secondary.opacity(0.25), lineWidth: 1))
+        .shadow(color: .black.opacity(0.15), radius: 16, y: 6)
+        .task {
+            try? await Task.sleep(until: approval.canBeApprovedAt, clock: .continuous)
+            canApprove = true
+        }
     }
 }
 
@@ -598,6 +659,8 @@ struct ShowcaseInspectorView: View {
     private func color(for kind: HostEventEntry.Kind) -> Color {
         switch kind {
         case .prompt: .blue
+        case .call: .pink
+        case .agent: .indigo
         case .emit: .purple
         case .copy: .green
         case .refusal: .orange

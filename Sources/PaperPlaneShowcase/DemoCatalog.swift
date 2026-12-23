@@ -1,4 +1,5 @@
 import PaperPlane
+import PaperPlaneAgent
 import Foundation
 
 public enum DemoSection: String, CaseIterable, Identifiable, Sendable {
@@ -43,6 +44,7 @@ public struct ShowcaseDemo: Identifiable, Hashable, Sendable {
     public let defaultLocationFixture: String?
     public let allowedNetworkHosts: [String]
     public let autoStreamOnSelect: Bool
+    public let agent: AgentScript?
 
     public init(
         id: String,
@@ -58,7 +60,8 @@ public struct ShowcaseDemo: Identifiable, Hashable, Sendable {
         defaultHostData: [String: String],
         defaultLocationFixture: String?,
         allowedNetworkHosts: [String],
-        autoStreamOnSelect: Bool = false
+        autoStreamOnSelect: Bool = false,
+        agent: AgentScript? = nil
     ) {
         self.id = id
         self.title = title
@@ -74,6 +77,7 @@ public struct ShowcaseDemo: Identifiable, Hashable, Sendable {
         self.defaultLocationFixture = defaultLocationFixture
         self.allowedNetworkHosts = allowedNetworkHosts
         self.autoStreamOnSelect = autoStreamOnSelect
+        self.agent = agent
     }
 
     public static func == (lhs: ShowcaseDemo, rhs: ShowcaseDemo) -> Bool {
@@ -266,7 +270,15 @@ enum DemoVerifier {
     static func verifyAll(_ demos: [ShowcaseDemo], platform: TargetPlatform = .current) -> Int32 {
         var failed = 0
         for demo in demos {
-            let timed = compileProgramTimed(files: demo.files, platform: platform)
+            let toolbox: AgentToolbox?
+            do {
+                toolbox = try demo.agent?.toolbox()
+            } catch {
+                failed += 1
+                print("FAIL [\(demo.id)] agent: \(error)")
+                continue
+            }
+            let timed = compileProgramTimed(files: demo.files, platform: platform, manifest: toolbox?.manifest)
             switch timed.result {
             case .rejected(let diagnostics):
                 failed += 1
@@ -278,6 +290,7 @@ enum DemoVerifier {
                 var capabilities = CapabilityAccess()
                 capabilities.hostData = .granted(FixedHostDataProvider(strings: demo.defaultHostData))
                 capabilities.host = .granted(RecordingHostProvider())
+                if let toolbox { capabilities = toolbox.capabilities() }
                 if let fixture = demo.defaultLocationFixture, let provider = FixedLocationProvider(demoCoordinate: fixture) {
                     capabilities.location = .granted(provider)
                 }
@@ -292,7 +305,7 @@ enum DemoVerifier {
                 }
                 let libraries = Array(demo.files.dropLast())
                 guard let entry = demo.files.last else { continue }
-                let streamer = StreamingCompiler(libraries: libraries, entryName: entry.name, platform: platform)
+                let streamer = StreamingCompiler(libraries: libraries, entryName: entry.name, platform: platform, manifest: toolbox?.manifest)
                 var readySeen = false
                 for line in entry.content.split(separator: "\n", omittingEmptySubsequences: false) {
                     if case .ready = streamer.append(String(line) + "\n") {

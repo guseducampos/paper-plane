@@ -54,6 +54,13 @@ Runtime exclusivity checks have been removed from the VM dispatch loop. Left for
 - The locks added in round 45's second review to `ManualClock`'s wakes and to `URLSessionTransport.invalidate` have no test: they guard against a data race between the thread that drops a session and the main thread, which no test can trigger reliably. They are named here as the exception the Testing section of `AGENTS.md` asks for.
 - An operator declared in an extension of a capability type is rejected, because Swift uses it only where it is written directly and keeps the stub's `==` everywhere else.
 
+## Agent loop
+
+- `PaperPlaneAgent` has been exercised only with scripted replies. Measure how often a real model's first card compiles, and which instructions to change, before tuning the guide or the number of repairs.
+- A card that compiles and then traps is not repaired by itself. The failure reaches the model with the user's next message.
+- `HostFailure` says only `denied` or `unavailable`. A program cannot show the host's reason, because provider errors never reach it.
+- An action returns one reply. There is no progress or partial result; a host can publish progress as data and let the card follow it with `HostData.next`.
+
 ## Custom shapes & library dispatch
 
 - `ProgramModel(drawShape:)` defaults to `nil`, so a host that forgets it draws custom shapes blank without any notice.

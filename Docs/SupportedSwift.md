@@ -23,7 +23,7 @@ Both should exit with status 0. A successful check means the interpreter accepte
 | Concurrency | Main-actor `async` functions, `await`, `.task`, `Task.sleep` and timers | Programs cannot choose a different executor. `actor`, `nonisolated`, `TaskGroup` and `DispatchQueue` are unsupported. |
 | Charts | Marks over `Int`, `Double`, `String` and `Date`, numeric and date selections | Some axis configurations and range selections are unavailable. See the [expense chart](../Examples/expenses.swift). |
 | Drawing | Pure `Canvas` callbacks, custom shapes and local drag and spatial tap gestures | Drawing has a work budget. Keep side effects out of drawing callbacks. See the [bike](../Examples/seven-speed-bike.swift). |
-| Data | Host-approved HTTPS requests, location and host actions | The host grants each capability. Programs cannot read arbitrary files, start processes or load native code. See [network policy](../Sources/Engine/Engine.md#network). |
+| Data | Host-approved HTTPS requests, location, host data (`HostData.read`, `text`, `next`) and host actions (`Host.emit`, or `Host.call` for a JSON reply) | The host grants each capability, can describe names and shapes in a [manifest](../Sources/Engine/Engine.md#host-manifest), and approves calls. Catch a failed call as `HostFailure`: SwiftUI also has a `Host` type, so `Host.Failure` is ambiguous beside it. Programs cannot read arbitrary files, start processes or load native code. See [network policy](../Sources/Engine/Engine.md#network). |
 | Modules | Multiple source files and imports from [design-system packages](../Sources/PaperPlaneCLI/PaperPlaneCLI.md#import-a-design-system) | Only public declarations cross module boundaries. Package source must use the same Swift subset. |
 
 ## When a program fails

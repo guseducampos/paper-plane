@@ -70,8 +70,15 @@ private let capabilityFixtures: [String: String] = {
     return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
 }()
 
+private let hostFixtures: [String: HostFixture] = {
+    let file = repositoryRoot.appending(path: "Conformance/host-fixtures.json")
+    guard let data = try? Data(contentsOf: file) else { return [:] }
+    return (try? JSONDecoder().decode([String: HostFixture].self, from: data)) ?? [:]
+}()
+
 private func capabilities(for program: URL) -> CapabilityAccess {
     let relative = program.pathComponents.drop { $0 != "Conformance" }.dropFirst().joined(separator: "/")
+    if let access = hostFixtures[relative]?.access() { return access }
     guard let fixture = capabilityFixtures[relative], let provider = FixedLocationProvider(fixture: fixture) else { return .none }
     return CapabilityAccess(location: .granted(provider))
 }
@@ -4445,7 +4452,7 @@ private let engineTargets = [
     "PaperPlane", "Engine", "EngineSwiftUI", "EngineVM", "EngineResolve", "EngineCompile", "EngineBytecode", "EngineIR", "EngineParse", "EngineDiagnostics",
 ]
 
-private let foundationTypesWithTheNSPrefix: Set<String> = ["NSString", "NSNumber", "NSAttributedString", "NSObject", "NSLock", "NSError", "NSLocalizedDescriptionKey", "NSCocoaErrorDomain", "NSURLAuthenticationMethodServerTrust", "NSURLAuthenticationMethodHTTPBasic", "NSURLAuthenticationMethodHTTPDigest", "NSURLAuthenticationMethodDefault"]
+private let foundationTypesWithTheNSPrefix: Set<String> = ["NSString", "NSNumber", "NSAttributedString", "NSObject", "NSNull", "NSLock", "NSError", "NSLocalizedDescriptionKey", "NSCocoaErrorDomain", "NSURLAuthenticationMethodServerTrust", "NSURLAuthenticationMethodHTTPBasic", "NSURLAuthenticationMethodHTTPDigest", "NSURLAuthenticationMethodDefault"]
 
 private func codeOutsideStringLiterals(_ line: Substring) -> String {
     line.replacingOccurrences(of: #""(?:[^"\\]|\\.)*""#, with: "\"\"", options: .regularExpression)

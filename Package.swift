@@ -46,6 +46,7 @@ let package = Package(
     products: [
         .library(name: "Engine", targets: ["Engine"]),
         .library(name: "PaperPlane", targets: ["PaperPlane"]),
+        .library(name: "PaperPlaneAgent", targets: ["PaperPlaneAgent"]),
         .executable(name: "paperplane", targets: ["PaperPlaneCLI"]),
         .executable(name: "PaperPlaneShowcase", targets: ["PaperPlaneShowcase"]),
     ],
@@ -67,6 +68,7 @@ let package = Package(
         ),
         .target(name: "EngineSwiftUI", dependencies: ["EngineVM"], exclude: documentation("EngineSwiftUI")),
         .target(name: "PaperPlane", dependencies: ["Engine", "EngineSwiftUI"], exclude: documentation("PaperPlane")),
+        .target(name: "PaperPlaneAgent", dependencies: ["Engine"], exclude: documentation("PaperPlaneAgent")),
         .target(name: "BindingGenerator", dependencies: syntaxDependencies, exclude: documentation("BindingGenerator")),
         .executableTarget(name: "bindgen", dependencies: ["BindingGenerator"], exclude: documentation("bindgen")),
         .target(name: "ViewSnapshot", exclude: documentation("ViewSnapshot")),
@@ -82,14 +84,14 @@ let package = Package(
         .executableTarget(name: "PaperPlaneHost", dependencies: ["PaperPlane", "IOSDriver"], exclude: documentation("PaperPlaneHost")),
         .executableTarget(
             name: "PaperPlaneShowcase",
-            dependencies: ["PaperPlane"],
+            dependencies: ["PaperPlane", "PaperPlaneAgent"],
             exclude: documentation("PaperPlaneShowcase"),
             linkerSettings: executableLinking
         ),
         .testTarget(name: "BindingGeneratorTests", dependencies: ["BindingGenerator"], exclude: documentation("BindingGeneratorTests")),
         .target(name: "TestBootstrap", path: "Tests/TestBootstrap", exclude: documentation("TestBootstrap")),
-        .testTarget(name: "EngineTests", dependencies: ["PaperPlane", "Engine", "EngineBytecode", "EngineVM", "EngineHarness", "EngineSwiftUI", "ViewSnapshot", "Capabilities", "TestBootstrap"], exclude: documentation("EngineTests")),
-        .testTarget(name: "ConformanceTests", dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator", "PaperPlaneCLI", "TestBootstrap"], exclude: documentation("ConformanceTests")),
+        .testTarget(name: "EngineTests", dependencies: ["PaperPlane", "PaperPlaneAgent", "PaperPlaneShowcase", "Engine", "EngineBytecode", "EngineVM", "EngineHarness", "EngineSwiftUI", "ViewSnapshot", "Capabilities", "TestBootstrap"], exclude: documentation("EngineTests")),
+        .testTarget(name: "ConformanceTests", dependencies: ["PaperPlaneAgent", "Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot", "BindingGenerator", "PaperPlaneCLI", "TestBootstrap"], exclude: documentation("ConformanceTests")),
     ],
     swiftLanguageModes: [.v6]
 )
