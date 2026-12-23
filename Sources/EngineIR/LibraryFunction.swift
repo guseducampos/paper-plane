@@ -172,6 +172,7 @@ public enum LibraryFunction: UInt16, Sendable, CaseIterable {
     case hostDataFinish
     case hostActionStart
     case hostActionFinish
+    case hostCallStart
     case gestureField
     case canvasTransform
     case canvasClip
@@ -190,7 +191,7 @@ extension LibraryFunction {
              .jsonDecodeFinish, .makeObject, .objectsIdentical, .urlHostEncoded, .urlAppendingPathComponent, .urlComponentsURL,
              .urlComponentsString, .urlComponentsHost, .settingBox, .calendarIsDateIn, .dateFormattedRelative, .checkScrollOutsideBody, .jsonEncode, .refuseErrorText, .timerFireDate, .cancelTimer, .endAnimation,
              .locationStart, .locationFinish, .lazyRowSite, .lazyRowLeases, .lazyRowGeneration, .nativeNavigation,
-             .hostDataStart, .hostDataFinish, .hostActionStart, .hostActionFinish,
+             .hostDataStart, .hostDataFinish, .hostActionStart, .hostActionFinish, .hostCallStart,
              .gestureField:
             true
         case .parseInt, .parseDouble, .format, .containsText, .containsCharacters, .localizedCaseInsensitiveContains,

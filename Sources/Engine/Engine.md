@@ -108,7 +108,7 @@ sequenceDiagram
     end
 ```
 
-Compilation runs on a pool of reusable worker threads with 256 MB stacks (one for sequential callers, growing lazily up to the active core count under concurrent compiles), and each caller waits for its job. SwiftSyntax and the resolver are recursive, and every thread except the main thread gets a 512 KiB stack by default, so this keeps deep but valid input from overflowing without paying to create a thread per compile. The depth limits in earlier stages still apply.
+Compilation runs on a pool of reusable worker threads with 256 MB stacks (one for sequential callers, growing lazily up to the active core count under concurrent compiles), and each caller waits for its job. The parse of each streamed chunk runs there too. SwiftSyntax and the resolver are recursive, and every thread except the main thread gets a 512 KiB stack by default, so this keeps deep but valid input from overflowing without paying to create a thread per compile. The depth limits in earlier stages still apply.
 
 `CompiledProgram` can be run many times. A `Machine` is created per run, so runs do not share state.
 
@@ -171,6 +171,71 @@ Cancellation follows the stub's order, which yields, then checks for cancellatio
 
 `execute` asks the provider and waits on the calling thread, like a network request there, at most `timeout`; once one wait has timed out, every later call in the same run fails at once as `.unavailable` with the refusal `providerTimedOut`, and the network path does the same after a stuck request, failing later requests at once with `URLError(.timedOut)`, so a provider or transport that never answers holds the caller for one timeout, not one per call. It runs the provider's task on an executor of its own, a serial dispatch queue, instead of the cooperative pool, because a caller that blocks a pool thread, as concurrent test runs do, could otherwise starve the provider until the timeout. A provider used with `execute` from a pool thread should answer through its own queue rather than `DispatchQueue.global()`, whose threads the blocked pool can starve too.
 
+### Host calls
+
+`Host.call(_:payload:)` sends `Data` to the host and returns the host's reply. `HostProvider.approve(_:)` decides first and returns false by default. `HostProvider.respond(to:)` runs after approval.
+
+```mermaid
+sequenceDiagram
+    participant Task as Program task
+    participant Session as ProgramSession
+    participant Provider as HostProvider
+    Task->>Session: suspends at Host.call(name, payload)
+    Session->>Session: grant, limits, manifest input schema
+    Session->>Provider: approve(HostCall), without a timeout
+    alt declined
+        Session-->>Task: HostFailure.denied
+    else approved
+        Session->>Provider: respond(to: HostCall), within callTimeout
+        Provider-->>Session: Data
+        Session->>Session: size and manifest output schema
+        Session-->>Task: resumeTask with the reply
+    end
+```
+
+- Without a manifest every call needs approval. With one, `requiresApproval` decides per action, for `Host.emit` too.
+- One approval is open at a time, and 5 a minute (`maximumApprovalsPerMinute`), so a program cannot wear the user down. A call past either limit is refused.
+- Cancelling the task or closing the session cancels the provider's task. A call cancelled during approval never runs.
+- `callTimeout` is 60 seconds and starts after approval. In `execute`, which waits on the calling thread, one `callTimeout` covers both. A reply over `maximumReplyBytes`, 4 MB, is refused.
+
+`HostData.next(_:)` asks `HostDataProvider.nextData(forKey:after:)`, passing the last value the session delivered for the key. It has no timeout. A session allows 8 waits at once and starts at most one every 100 ms, so an update stream cannot flood the main actor. `HostDataFeed` is a ready provider: `update(_:to:)` stores a value and wakes the waiting programs.
+
+### Host manifest
+
+`HostManifest` describes what the host offers: named `types`, `data` keys and `actions`. Pass it to `compileProgram`, to `StreamingCompiler` and in `CapabilityAccess(manifest:)`.
+
+```json
+{
+  "types": {
+    "Flight": {"type": "object", "properties": {"id": {"type": "string"}, "price": {"type": "integer"}}, "required": ["id", "price"]}
+  },
+  "data": {"trip": {"$ref": "Flight"}},
+  "actions": {
+    "search_flights": {
+      "description": "Finds flights",
+      "input": {"type": "object", "properties": {"maxPrice": {"type": "integer"}}, "required": ["maxPrice"]},
+      "output": {"type": "array", "items": {"$ref": "Flight"}},
+      "requiresApproval": false
+    },
+    "book_flight": {
+      "input": {"type": "object", "properties": {"flight": {"type": "string"}}, "required": ["flight"]},
+      "output": {"type": "object", "properties": {"confirmation": {"type": "string"}}, "required": ["confirmation"]}
+    }
+  }
+}
+```
+
+- **Schemas** are a small part of JSON Schema: `object` with `properties` and `required`, or with a schema in `additionalProperties`, `array`, `string` with an optional `enum`, `integer`, `number`, `boolean`, `$ref` to a name in `types`, `nullable`, and `description`. An empty schema accepts anything. Any other keyword throws `HostManifestError`, so a rule the engine would ignore cannot go unnoticed.
+- **Kinds of action.** An action with an `output` is used through `Host.call`, one without through `Host.emit`. `requiresApproval` defaults to true.
+- **At compile time**, a literal name the manifest lacks is an `unknownName` diagnostic that suggests the closest names. A name built at run time is checked when it is used.
+- **At run time**, input with a wrong type, a missing property or an undeclared one is refused before approval. The payload is rewritten as JSON with sorted keys, so `approve` and `respond` receive exactly what was checked. Data and replies are checked before the program sees them. They may hold undeclared properties, so a host can add one without breaking older cards.
+- JSON nested over 64 levels, or with a number too large for a `Double`, is refused. So is JSON that is not UTF-8. Without a manifest, `HostCall.input` gives a payload that is not JSON as text, so an approval prompt never hides it.
+- A failed check gives the program `.unavailable`. The host gets a `CapabilityRefusal` with `.undeclared(name:)` or `.contractViolation(_:)`, which holds the path and the problem.
+
+### State snapshots
+
+`ProgramSession.stateSnapshot()` returns each visible view's `@State` values as JSON, for a log or a model's next turn. Values Swift can hold but JSON cannot, such as closures and tasks, are listed in `omitted`. A class instance is written as its stored properties. A snapshot stops at 24 levels, 5,000 values or 256 KB of text and sets `isTruncated`. Treat it as program output: it can hold anything the program computed.
+
 The engine never calls CoreLocation: the permission prompt, accuracy and any rounding belong to the host's provider. `paperplane` grants a fixed location only with `--location` or `PAPER_PLANE_LOCATION`, and leaves a real CoreLocation provider to host apps, because a command-line tool has no bundle to ask the user's permission with.
 
 ## Files
@@ -183,7 +248,13 @@ The engine never calls CoreLocation: the permission prompt, accuracy and any rou
 - `Timers.swift`: the session's timer connections, their wakes, ticks and budget.
 - `Network.swift`: the policy, limits, refusals, the transport protocol and `URLSessionTransport`.
 - `Capabilities.swift`: `CapabilityAccess`, `CapabilityRefusal` and the per-session ledger of grants, calls in flight and calls per minute.
-- `HostCapabilities.swift`: `HostDataProvider`, `FixedHostDataProvider`, `HostDataAccess`, `HostDataLimits`, `HostProvider`, `RecordingHostProvider`, `HostAction`, `HostAccess`, `HostLimits`, and the session/`execute` bridges for `HostData` and `Host`.
+- `HostCapabilities.swift`: `HostDataProvider`, `HostProvider`, their fixed and recording providers, grants and limits.
+- `HostCalls.swift`: `HostCall`, input checks, approval and the session and `execute` paths of every `Host` action.
+- `HostDataRequests.swift`: the session and `execute` paths of `HostData`.
+- `HostDataFeed.swift`: a data provider the host updates.
+- `HostManifest.swift`, `HostSchema.swift`: the manifest, its JSON form and the checks against it.
+- `HostFixtures.swift`: the host fixtures of a conformance program.
+- `StateSnapshots.swift`: `ProgramSession.stateSnapshot()`.
 - `Location.swift`: `LocationProvider`, `LocationAccess`, `LocationLimits`, the fixed and coarse providers, the check on a provider's fix, the session's calls and their timeout, and the waiting call of `execute`.
 - `ImageLoading.swift`: `ProgramSession.loadImage`, the image loads behind `AsyncImage`.
 - `LazyRows.swift`: `LazyRowMode` (`ProgramSession(lazyRows:)`, `.eager` unless the host will ask for rows), `ProgramSession.lazyRowHandlers`, `leaseLazyRow`, `releaseLazyRow`, `buildLazyRow`, `splicingLazyRows(into:)` and `lazyRowTurnLimits`. The handlers carry the session's `owner`, a number no other session shares, so a lease can tell a new session from its own. A row is built only while the session is rendered, not closed and not handling a batch; a request during a batch is deferred until it ends (and noted, so the model retries on the next turn). One main-thread turn gets `maximumLazyRowStepsPerTurn`, 16,000 steps, and `lazyRowBuildTimePerTurn`, 4 ms of row building measured on the continuous clock: the first row of a turn runs with all 16,000 steps (`maximumLazyRowSteps`), a later row with what is left, and every row also stops once the turn has spent its 4 ms, checked every 1,000 steps (`lazyRowTimeCheckSteps`), because one step can hide long library work. A first row that runs out of steps or time is marked as needing a batch (`.waitingForABatch`, never tried on demand again while leased), which the model runs as a `renderLazyRows` event; a later row that runs out is discarded and deferred to the next turn (and marked deferred); and no row starts once either budget is spent. A row stopped by the clock is built later from the same state by the same code, and rows have no side effects, so a slow turn changes only which turn a row appears in; `.stepsOnly` limits, which the interactive conformance harness uses, never stop a row by the clock. A `renderLazyRows` batch with no other event rests once, so the turn that asked for it reaches the screen, then builds every row waiting for a batch and every deferred row beside them in slices under the event budget, without running other code or rendering the tree, skipping a row whose holders all left or whose lease ended while it rested and discarding a row whose lease ended while it ran, and notes them so the model retries the placeholders, which then get the rows built since the render without running them again; a batch whose events changed state (an action or a task ran, or a binding was written) renders instead, which builds the leased rows with the tree. A request that sizes its site (`LazyRowRequest.sizesItsSite`, sent while the bridge has measured no row of the site) may start once a turn even when the turn is spent and runs with `sizingSteps`, 200,000 (`maximumLazyRowSizingSteps`), checking the clock only after its normal allowance, until the turn has spent `sizingTime`, 12 ms (`lazyRowSizingTimePerTurn`), so SwiftUI first measures that row at its real size; past that it waits for a batch. A step took 7.5 ns in a counting loop and 490 ns in a loop iteration building three interpolated strings, in a release build on an M1 Pro, so the slowest measured turn, one 15,000-step row of that kind, built in 7.3 to 8.9 ms (`ui-lazy-expensive-rows.swift`). `LazyRowTurnLimits.stepsOnly` drops the time budget, for tests that assert on steps, and `.unlimited` drops both and gives a row the event budget, which `drawSettled` uses so a snapshot draws every visible row. Any other trap in a row stops the program with that trap, as for a custom shape. A release outside a batch frees the row's actions, bindings and identities at once and its view state in one pass on the next turn. A release during a batch drops the lease at once and keeps the rest until the batch ends: a batch that renders frees it with its render, and one that renders nothing, such as a `renderLazyRows` batch, frees it when it ends and sweeps the view state on the next turn. `takeLazyRowStatistics` reports requests, builds, deferrals, the longest turn and the longest row since the last call, which `paperplane time` prints per step.

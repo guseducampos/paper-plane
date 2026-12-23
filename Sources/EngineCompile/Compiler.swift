@@ -37,6 +37,7 @@ final class ModuleCompiler {
     private(set) var captureLayouts: [CaptureLayout] = []
     var rowCaptureComparisons: [RowCaptureComparison] = []
     var comparesClosures = false
+    var stateShapes = StateShapeTable()
     var capturedShapes: [CapturedShapeKey: CapturedShapeEntry] = [:]
     var plainDeclarations: [ObjectIdentifier: Bool] = [:]
     private(set) var viewLayouts: [ViewLayout] = []
@@ -84,7 +85,9 @@ final class ModuleCompiler {
             buttonAPIs: resolved.buttonAPIs,
             costlyViewAPIs: resolved.costlyViewAPIs,
             formRowGroupAPIs: resolved.formRowGroupAPIs,
-            unavailableViewAPIs: resolved.unavailableViewAPIs
+            unavailableViewAPIs: resolved.unavailableViewAPIs,
+            describedStates: stateShapes.states,
+            nominalStateShapes: stateShapes.nominals
         )
     }
 

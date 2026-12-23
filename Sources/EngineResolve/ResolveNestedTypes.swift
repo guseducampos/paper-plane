@@ -69,7 +69,7 @@ extension Resolver {
         if isHiddenTopLevelName(name) { return nil }
         if let structure = structs[name] { return .structure(structure) }
         if let enumeration = enums[name] { return .enumeration(enumeration) }
-        return nil
+        return capabilityTypeNamed(name)
     }
 
     func structNamed(_ name: String) -> StructDecl? {

@@ -92,7 +92,7 @@ struct HostCapabilityTests {
             import Capabilities
             do {
                 try await Host.copy("too long")
-            } catch let error as Host.Failure {
+            } catch let error as HostFailure {
                 print(error, error.localizedDescription)
             } catch {}
             """,
@@ -109,7 +109,7 @@ struct HostCapabilityTests {
             do {
                 try await Host.copy("1")
                 try await Host.copy("2")
-            } catch let error as Host.Failure {
+            } catch let error as HostFailure {
                 print(error)
             } catch {}
             """,

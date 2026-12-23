@@ -452,6 +452,8 @@ public final class Machine {
         return node
     }
 
+    var viewStateBoxes: [ViewStateKey: Ref] { viewStates }
+
     private func sweepViewState() {
         let visited = visitedViewPaths
         let isKept: (ViewStateKey) -> Bool = { $0.path == 0 || visited.contains($0.path) }

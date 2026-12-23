@@ -27,4 +27,11 @@ public enum Host {
     public static func copy(_ text: String) async throws {
         try await HostFixture.perform()
     }
+
+    @MainActor
+    public static func call(_ action: String, payload: Data) async throws -> Data {
+        try await HostFixture.reply(to: action)
+    }
 }
+
+public typealias HostFailure = Host.Failure

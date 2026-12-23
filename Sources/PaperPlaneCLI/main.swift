@@ -489,8 +489,15 @@ if let fixedLocation, FixedLocationProvider(demoCoordinate: fixedLocation) == ni
     printError("PAPER_PLANE_LOCATION takes a latitude and a longitude, as in 37.33,-122.01, optionally followed by an accuracy in meters and a time in seconds since 1970, or denied, unavailable or pending; it is \(fixedLocation.debugDescription)")
     exit(2)
 }
+let hostFixture = ProcessInfo.processInfo.environment["PAPER_PLANE_HOST_ACCESS"].flatMap { $0.isEmpty ? nil : $0 } ?? "{}"
+guard let fixedHostAccess = HostFixture(json: hostFixture)?.access() else {
+    printError("PAPER_PLANE_HOST_ACCESS takes a JSON object with the fixtures of HostData and Host, as in {\"data\": \"{\\\"status\\\": \\\"open\\\"}\", \"host\": \"allow\"}")
+    exit(2)
+}
 let capabilityAccess = CapabilityAccess(
-    location: fixedLocation.flatMap(FixedLocationProvider.init(demoCoordinate:)).map { LocationAccess.granted($0, limits: toolLocationLimits) } ?? .none
+    location: fixedLocation.flatMap(FixedLocationProvider.init(demoCoordinate:)).map { LocationAccess.granted($0, limits: toolLocationLimits) } ?? .none,
+    hostData: fixedHostAccess.hostData,
+    host: fixedHostAccess.host
 )
 if targetPlatform != .current, arguments.count < 2 || arguments[1] != "check" {
     printError("--platform works only with check, because only the platform the engine runs on can run a program")

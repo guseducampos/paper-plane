@@ -155,7 +155,7 @@ public indirect enum ExprKind {
     case bindingValue(Expr)
     case projection(Expr, [ProjectionStep])
     case constantBinding(Expr)
-    case stateSlot(index: Int, defaultValue: Expr)
+    case stateSlot(index: Int, defaultValue: Expr, declared: DeclaredState? = nil)
     case viewScope(site: Int, Expr)
     case keyedViewScope(key: Expr, Expr)
     case forEachViews(element: Variable, source: ForEachSource, id: Expr, idKind: Int, body: [Expr])

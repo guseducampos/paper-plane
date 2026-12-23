@@ -28,7 +28,7 @@ extension Resolver {
     func isKnownLibraryTypeName(_ name: String) -> Bool {
         standardLibraryTypeNames.contains(name) || libraryProtocolNames.contains(name)
             || (importsSwiftUI && importedLibraryTypeNames.contains(name)) || (importsCharts && chartsTypeNames.contains(name))
-            || (importsCapabilities && (capabilityNamespaces.contains { $0.name == name } || name == "MetalShaderView"))
+            || (importsCapabilities && (capabilityNamespaces.contains { $0.name == name } || name == hostFailureName || name == "MetalShaderView"))
     }
 
     func isShadowedByProgram(_ name: String) -> Bool {

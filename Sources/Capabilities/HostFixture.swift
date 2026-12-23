@@ -8,6 +8,7 @@ enum HostFixture {
         case unavailable
         case pending
         case allow
+        case replies([String: String])
     }
 
     static func parse(_ text: String) -> Answer? {
@@ -16,12 +17,25 @@ enum HostFixture {
         case "unavailable": return .unavailable
         case "pending": return .pending
         case "allow": return .allow
-        default: return nil
+        default: break
         }
+        guard let replies = try? JSONDecoder().decode([String: String].self, from: Data(text.utf8)) else { return nil }
+        return .replies(replies)
     }
 
     @MainActor
     static func perform() async throws {
+        _ = try await replies()
+    }
+
+    @MainActor
+    static func reply(to action: String) async throws -> Data {
+        guard let reply = try await replies()[action] else { throw Host.Failure.unavailable }
+        return Data(reply.utf8)
+    }
+
+    @MainActor
+    private static func replies() async throws -> [String: String] {
         await Task.yield()
         try Task.checkCancellation()
         switch parse(ProcessInfo.processInfo.environment[environmentKey] ?? "denied") {
@@ -33,7 +47,9 @@ enum HostFixture {
             try await Task.sleep(for: .seconds(86_400))
             throw Host.Failure.unavailable
         case .allow?:
-            return
+            return [:]
+        case .replies(let replies)?:
+            return replies
         }
     }
 }

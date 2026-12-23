@@ -11236,5 +11236,53 @@
     "code": "unsupportedMember",
     "line": 5,
     "swiftcAccepts": true
+  },
+  {
+    "file": "host-call-without-try.swift",
+    "code": "unhandledError",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "host-call-with-a-string-payload.swift",
+    "code": "typeMismatch",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "host-call-without-a-payload.swift",
+    "code": "wrongArguments",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "host-call-as-a-value.swift",
+    "code": "unsupportedSyntax",
+    "line": 4,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "host-data-next-with-a-label.swift",
+    "code": "wrongArguments",
+    "line": 4,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "host-data-next-without-await.swift",
+    "code": "asyncContext",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "host-failure-type-beside-swiftui.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "host-failure-case-in-a-catch-beside-swiftui.swift",
+    "code": "unsupportedType",
+    "line": 6,
+    "swiftcAccepts": false
   }
 ]

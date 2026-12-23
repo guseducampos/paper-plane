@@ -46,15 +46,21 @@ public enum HostCapabilityFailureCode: Int, Sendable, Equatable {
     case unavailable = 2
 }
 
+public enum HostDataRequestKind: Int, Sendable, Equatable {
+    case bytes = 0
+    case text = 1
+    case nextBytes = 2
+}
+
 public struct HostDataRequestRecord: Sendable, Equatable {
     public let id: Int
     public let key: String
-    public let asText: Bool
+    public let kind: HostDataRequestKind
 
-    public init(id: Int, key: String, asText: Bool) {
+    public init(id: Int, key: String, kind: HostDataRequestKind) {
         self.id = id
         self.key = key
-        self.asText = asText
+        self.kind = kind
     }
 }
 
@@ -68,6 +74,7 @@ public enum HostActionKind: Sendable, Equatable {
     case prompt(String)
     case emit(name: String, payload: String)
     case copy(String)
+    case call(name: String, payload: Data)
 }
 
 public struct HostActionRequestRecord: Sendable, Equatable {
@@ -236,8 +243,8 @@ extension Machine {
             let id = network.nextID
             network.nextID += 1
             let key = registers.string(0)
-            let asText = registers.raw[0] != 0
-            network.pendingHostData = HostDataRequestRecord(id: id, key: key, asText: asText)
+            let kind = HostDataRequestKind(rawValue: registers.raw[0]) ?? .bytes
+            network.pendingHostData = HostDataRequestRecord(id: id, key: key, kind: kind)
             registers.resultRaw[0] = id
         case .hostDataFinish:
             return finishHostDataRequest(registers)
@@ -257,6 +264,13 @@ extension Machine {
             registers.resultRaw[0] = id
         case .hostActionFinish:
             finishHostActionRequest(registers)
+        case .hostCallStart:
+            let id = network.nextID
+            network.nextID += 1
+            let payload = bytes(of: registers.refs[1])
+            chargeWork(bytes: payload.count)
+            network.pendingHostAction = HostActionRequestRecord(id: id, kind: .call(name: registers.string(0), payload: payload))
+            registers.resultRaw[0] = id
         case .urlErrorDescription:
             let index = registers.raw[0]
             let code = urlErrorCodes.indices.contains(index) ? urlErrorCodes[index].code : -1
@@ -368,6 +382,9 @@ extension Machine {
         let cancelled = registers.raw[1] != 0
         if network.pendingHostData?.id == id {
             network.pendingHostData = nil
+        }
+        if network.pendingHostAction?.id == id {
+            network.pendingHostAction = nil
         }
         let answeredAtOnce = network.hostDataAnswersAtOnce.removeValue(forKey: id)
         let arrived = network.hostDataResults.removeValue(forKey: id) ?? (cancelled ? nil : answeredAtOnce)

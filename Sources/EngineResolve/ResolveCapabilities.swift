@@ -51,6 +51,7 @@ let hostNamespace = CapabilityNamespace(
         CapabilityFunction(name: "sendPrompt", signature: "@MainActor static func (_ prompt: String) async throws -> Void"),
         CapabilityFunction(name: "emit", signature: "@MainActor static func (_ action: String, payload: String) async throws -> Void"),
         CapabilityFunction(name: "copy", signature: "@MainActor static func (_ text: String) async throws -> Void"),
+        CapabilityFunction(name: "call", signature: "@MainActor static func (_ action: String, payload: Data) async throws -> Data"),
     ]
 )
 
@@ -66,6 +67,7 @@ let hostDataNamespace = CapabilityNamespace(
     functions: [
         CapabilityFunction(name: "read", signature: "@MainActor static func (_ key: String) async throws -> Data"),
         CapabilityFunction(name: "text", signature: "@MainActor static func (_ key: String) async throws -> String"),
+        CapabilityFunction(name: "next", signature: "@MainActor static func (_ key: String) async throws -> Data"),
     ]
 )
 
@@ -93,6 +95,9 @@ let locationNamespace = CapabilityNamespace(
     ]
 )
 
+let hostFailureName = "HostFailure"
+let hostFailureAlternative = "write HostFailure, as in catch let error as HostFailure or catch HostFailure.denied; Foundation, which SwiftUI imports, has a Host type of its own on macOS"
+
 let capabilityNamespaces = [hostNamespace, hostDataNamespace, locationNamespace]
 
 private let errorDescriptionProperty = "errorDescription"
@@ -114,6 +119,9 @@ public func capabilityInterfaceLines() -> [String] {
             }
         }
         lines += namespace.functions.map { "\(prefix).\($0.name): \($0.signature)" }
+        if namespace.name == hostNamespace.name {
+            lines.append("\(capabilityModuleName).\(hostFailureName): typealias \(namespace.name).Failure")
+        }
         return lines
     }
     lines.append("\(capabilityModuleName).MetalShaderView: struct, View")
@@ -174,8 +182,8 @@ extension Resolver {
 }
 
 private let locationAlternative = "write try await Location.current(), which returns a Location.Fix with coordinate, horizontalAccuracy and timestamp"
-private let hostDataAlternative = "write try await HostData.read(\"key\") or try await HostData.text(\"key\")"
-private let hostAlternative = "write try await Host.sendPrompt(\"...\"), try await Host.emit(\"name\", payload: \"...\") or try await Host.copy(\"...\")"
+private let hostDataAlternative = "write try await HostData.read(\"key\"), try await HostData.text(\"key\") or try await HostData.next(\"key\"), which waits for a newer value"
+private let hostAlternative = "write try await Host.sendPrompt(\"...\"), try await Host.emit(\"name\", payload: \"...\"), try await Host.copy(\"...\") or try await Host.call(\"name\", payload: data), which returns the host's reply as Data"
 
 private func capabilityAlternative(for namespace: CapabilityNamespace) -> String {
     switch namespace.name {
@@ -262,6 +270,24 @@ final class CapabilityTypes {
     }
 }
 
+public enum CapabilityNameUse: Sendable, Equatable {
+    case data
+    case event
+    case call
+}
+
+public struct LiteralCapabilityName: Sendable, Equatable {
+    public let use: CapabilityNameUse
+    public let text: String
+    public let offset: Int32
+}
+
+private enum HostDataCallKind: Int {
+    case read = 0
+    case text = 1
+    case next = 2
+}
+
 private enum LocationOutcomeCode: Int {
     case fix = 0
     case denied = 1
@@ -345,6 +371,10 @@ extension Resolver {
         return nil
     }
 
+    func capabilityErrorNamespace(of syntax: ExprSyntax) throws -> CapabilityNamespace? {
+        try syntax.as(MemberAccessExprSyntax.self)?.base.flatMap { try capabilityNamespace($0) }
+    }
+
     private func moduleQualifiedName(_ written: String, at: Int32) -> ResolveAbort {
         failure(.unsupportedSyntax, at: at, item: "module-qualified name \(written)", alternative: "leave out the module name, as in Location.current()")
     }
@@ -356,11 +386,22 @@ extension Resolver {
         return found
     }
 
+    func capabilityTypeNamed(_ name: String) -> TypeRef? {
+        guard importsCapabilities, name == hostFailureName else { return nil }
+        return .enumeration(capabilities.hostFailure)
+    }
+
+    func rejectAmbiguousHostType(_ written: String, at: Int32) throws {
+        guard importsSwiftUI, written.hasPrefix("\(hostNamespace.name).") else { return }
+        throw failure(.unsupportedType, at: at, item: "type \(written), which Swift finds ambiguous next to SwiftUI", alternative: hostFailureAlternative)
+    }
+
     func capabilityMemberType(_ node: MemberTypeSyntax) throws -> TypeRef? {
         if let base = node.baseType.as(IdentifierTypeSyntax.self), base.genericArgumentClause == nil {
             if isUnshadowedModuleName(base.name.text) {
                 throw moduleQualifiedName(text(of: node), at: position(of: node))
             }
+            if isCapabilityNamespaceName(base.name.text) { try rejectAmbiguousHostType(text(of: node), at: position(of: node)) }
             if isCapabilityNamespaceName(base.name.text), let namespace = capabilityNamespaces.first(where: { $0.name == base.name.text }) {
                 return try capabilityNestedType(node.name.text, in: namespace, at: position(of: node.name))
             }
@@ -372,7 +413,7 @@ extension Resolver {
         guard isCapabilityNamespaceName(name), let namespace = capabilityNamespaces.first(where: { $0.name == name }) else { return }
         let suggestion: String
         switch namespace.name {
-        case "Host": suggestion = "write Host.Failure"
+        case "Host": suggestion = "write HostFailure"
         case "HostData": suggestion = "write HostData.Failure"
         default: suggestion = "write Location.Fix, Location.Coordinate or Location.Failure"
         }
@@ -414,13 +455,22 @@ extension Resolver {
                 throw failure(.wrongArguments, at: at, item: "HostData.read(\(labelList(callArguments)))", alternative: hostDataAlternative)
             }
             let key = try capabilityArgument(callArguments.items[0], .string)
-            return try hostDataCall(key: key, asText: false, at: at)
+            recordCapabilityName(.data, callArguments.items[0])
+            return try hostDataCall(key: key, kind: .read, at: at)
         case ("HostData", "text"):
             guard callArguments.items.count == 1, callArguments.items[0].label == nil else {
                 throw failure(.wrongArguments, at: at, item: "HostData.text(\(labelList(callArguments)))", alternative: hostDataAlternative)
             }
             let key = try capabilityArgument(callArguments.items[0], .string)
-            return try hostDataCall(key: key, asText: true, at: at)
+            recordCapabilityName(.data, callArguments.items[0])
+            return try hostDataCall(key: key, kind: .text, at: at)
+        case ("HostData", "next"):
+            guard callArguments.items.count == 1, callArguments.items[0].label == nil else {
+                throw failure(.wrongArguments, at: at, item: "HostData.next(\(labelList(callArguments)))", alternative: hostDataAlternative)
+            }
+            let key = try capabilityArgument(callArguments.items[0], .string)
+            recordCapabilityName(.data, callArguments.items[0])
+            return try hostDataCall(key: key, kind: .next, at: at)
         case ("Host", "sendPrompt"):
             guard callArguments.items.count == 1, callArguments.items[0].label == nil else {
                 throw failure(.wrongArguments, at: at, item: "Host.sendPrompt(\(labelList(callArguments)))", alternative: hostAlternative)
@@ -433,6 +483,7 @@ extension Resolver {
             }
             let action = try capabilityArgument(callArguments.items[0], .string)
             let payload = try capabilityArgument(callArguments.items[1], .string)
+            recordCapabilityName(.event, callArguments.items[0])
             return try hostActionCall(tag: 1, first: action, second: payload, name: "Host.emit(_:payload:)", at: at)
         case ("Host", "copy"):
             guard callArguments.items.count == 1, callArguments.items[0].label == nil else {
@@ -440,6 +491,17 @@ extension Resolver {
             }
             let text = try capabilityArgument(callArguments.items[0], .string)
             return try hostActionCall(tag: 2, first: text, second: Expr(.stringLiteral(""), type: .string, position: at), name: "Host.copy(_:)", at: at)
+        case ("Host", "call"):
+            guard callArguments.items.count == 2, callArguments.items[0].label == nil, callArguments.items[1].label == "payload" else {
+                throw failure(.wrongArguments, at: at, item: "Host.call(\(labelList(callArguments)))", alternative: hostAlternative)
+            }
+            let action = try capabilityArgument(callArguments.items[0], .string)
+            let payload = try capabilityArgument(callArguments.items[1], .structure(json.data))
+            recordCapabilityName(.call, callArguments.items[0])
+            let started = library(.hostCallStart, [action, payload], .int, at: at)
+            return try capabilityReply(
+                started, asText: false, failing: capabilities.hostFailure, name: "Host.call(_:payload:)", alternative: hostAlternative, at: at
+            )
         default:
             throw failure(.unsupportedMember, at: at, item: "\(namespace.name).\(name)", alternative: capabilityAlternative(for: namespace))
         }
@@ -449,11 +511,22 @@ extension Resolver {
         try coerce(try expression(item.value, expected: type), to: type, syntax: item.value)
     }
 
-    private func hostDataCall(key: Expr, asText: Bool, at: Int32) throws -> Expr {
-        let callName = asText ? "HostData.text(_:)" : "HostData.read(_:)"
-        try requireAsyncContext(callName, at: at)
+    private func recordCapabilityName(_ use: CapabilityNameUse, _ item: CallArgument) {
+        guard let literal = item.value.as(StringLiteralExprSyntax.self), let text = literal.representedLiteralValue else { return }
+        capabilityNames.append(LiteralCapabilityName(use: use, text: text, offset: position(of: literal)))
+    }
+
+    private func hostDataCall(key: Expr, kind: HostDataCallKind, at: Int32) throws -> Expr {
+        let started = library(.hostDataStart, [key, integerConstant(kind.rawValue, at: at)], .int, at: at)
+        return try capabilityReply(
+            started, asText: kind == .text, failing: capabilities.hostDataFailure, name: "HostData.\(kind)(_:)", alternative: hostDataAlternative, at: at
+        )
+    }
+
+    private func capabilityReply(_ started: Expr, asText: Bool, failing failureType: EnumDecl, name: String, alternative: String, at: Int32) throws -> Expr {
+        try requireAsyncContext(name, at: at)
         guard isCoveredByTry else {
-            throw failure(.unhandledError, at: at, item: "call to \(callName) can throw but is not marked with try", alternative: hostDataAlternative)
+            throw failure(.unhandledError, at: at, item: "call to \(name) can throw but is not marked with try", alternative: alternative)
         }
         try requireErrorHandled(at: at)
         let types = capabilities
@@ -471,8 +544,8 @@ extension Resolver {
             .boolean(Expr(.comparison(.equal, code, integerConstant(expected.rawValue, at: at)), type: .bool, position: at))
         }
         func thrownFailure(_ index: Int) -> Stmt {
-            let value = Expr(.enumCase(types.hostDataFailure, index, []), type: .enumeration(types.hostDataFailure), position: at)
-            let boxed = Expr(.enumCase(anyError, errorCaseIndex(of: .enumeration(types.hostDataFailure)) ?? 0, [value]), type: anyErrorType, position: at)
+            let value = Expr(.enumCase(failureType, index, []), type: .enumeration(failureType), position: at)
+            let boxed = Expr(.enumCase(anyError, errorCaseIndex(of: .enumeration(failureType)) ?? 0, [value]), type: anyErrorType, position: at)
             return .throwError(storeError(boxed, at: at))
         }
         let cancellation = Expr(.structInit(cancellationError, []), type: .structure(cancellationError), position: at)
@@ -481,7 +554,7 @@ extension Resolver {
             ? field(2, .string)
             : Expr(.structInit(dataStruct, [field(1, .array(.int))]), type: .structure(dataStruct), position: at)
         return Expr(.viewStatements([
-            .declare(identifier, library(.hostDataStart, [key, integerConstant(asText ? 1 : 0, at: at)], .int, at: at)),
+            .declare(identifier, started),
             .declare(cancelled, Expr(.builtin(.taskSleep, [integerConstant(0, at: at)]), type: .bool, position: at)),
             .declare(outcome, library(.hostDataFinish, [read(identifier), read(cancelled)], .structure(types.hostDataOutcome), at: at)),
             .ifElse([codeIs(.cancelled)], then: [.throwError(storeError(boxedCancellation, at: at))], otherwise: []),

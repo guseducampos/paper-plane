@@ -43,6 +43,7 @@ public final class StreamingCompiler {
     private let entryName: String
     private let system: SystemVersion
     private let platform: TargetPlatform
+    private let manifest: HostManifest?
     private var buffer = ""
     private var scanner = TopLevelBoundaryScanner()
     private var lastCompletePrefixBytes = 0
@@ -61,13 +62,15 @@ public final class StreamingCompiler {
         resources: PackageResourceSet = .none,
         entryName: String = "Stream.swift",
         system: SystemVersion = .current,
-        platform: TargetPlatform = .current
+        platform: TargetPlatform = .current,
+        manifest: HostManifest? = nil
     ) {
         self.libraries = libraries
         self.resources = resources
         self.entryName = entryName
         self.system = system
         self.platform = platform
+        self.manifest = manifest
     }
 
     public func reset() {
@@ -99,7 +102,10 @@ public final class StreamingCompiler {
             let elapsed = start.duration(to: .now)
             return .unchanged(currentProgress(hasIncompleteTail: true, elapsed: elapsed))
         }
-        let snapshot = parseStreamingSnapshot(source: buffer)
+        let source = buffer
+        guard let snapshot = onCompilationStack({ parseStreamingSnapshot(source: source) }) else {
+            return .unchanged(currentProgress(hasIncompleteTail: true, elapsed: start.duration(to: .now)))
+        }
         if !snapshot.hardDiagnostics.isEmpty {
             return .failed(snapshot.hardDiagnostics)
         }
@@ -149,10 +155,10 @@ public final class StreamingCompiler {
 
     private func compilePrefix(_ text: String) -> CompileResult {
         if libraries.isEmpty {
-            return compileProgram(source: text, system: system, platform: platform)
+            return compileProgram(source: text, system: system, platform: platform, manifest: manifest)
         }
         let files = libraries + [SourceFile(name: entryName, content: text, isLibrary: false)]
-        return compileProgram(files: files, resources: resources, system: system, platform: platform)
+        return compileProgram(files: files, resources: resources, system: system, platform: platform, manifest: manifest)
     }
 
     private func currentProgress(hasIncompleteTail: Bool, elapsed: Duration) -> StreamingProgress {

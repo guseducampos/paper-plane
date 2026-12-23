@@ -34,7 +34,7 @@ extension Expr {
             return [callee] + parts
         case .field(let value, _), .isNil(let value, _), .negate(let value), .logicalNot(let value), .forceUnwrap(let value),
              .optionalWrap(let value), .stateValue(let value), .bindingValue(let value), .constantBinding(let value),
-             .stateSlot(_, let value), .viewScope(_, let value):
+             .stateSlot(_, let value, _), .viewScope(_, let value):
             return [value]
         case .projection(let base, let steps):
             return [base] + steps.compactMap(\.index)

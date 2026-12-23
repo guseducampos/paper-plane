@@ -104,8 +104,13 @@ enum ConformanceLayout {
         return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
     }()
 
-    static func locationFixture(for relativePath: String) -> String? {
-        capabilityFixtures[relativePath]
+    static let hostFixtures: [String: HostFixture] = {
+        guard let data = try? Data(contentsOf: conformanceRoot.appending(path: "host-fixtures.json")) else { return [:] }
+        return (try? JSONDecoder().decode([String: HostFixture].self, from: data)) ?? [:]
+    }()
+
+    static func capabilityFixture(for relativePath: String) -> ProgramCapabilityFixture {
+        ProgramCapabilityFixture(location: capabilityFixtures[relativePath], host: hostFixtures[relativePath])
     }
 
     static let acceptedPrograms = programs(under: acceptedDirectory)
@@ -387,8 +392,20 @@ enum ProcessRunner {
 
 let capabilityModuleNameForSwiftc = "Capabilities"
 
+struct ProgramCapabilityFixture {
+    var location: String?
+    var host: HostFixture?
+
+    var cacheLabel: String? {
+        guard let host else { return location }
+        return "\(location ?? "denied"), host data \(host.data ?? "denied") and host \(host.host ?? "denied")"
+    }
+}
+
 enum CapabilityStub {
     static let locationFixtureKey = "PAPER_PLANE_LOCATION_FIXTURE"
+    static let hostDataFixtureKey = "PAPER_PLANE_HOST_DATA_FIXTURE"
+    static let hostFixtureKey = "PAPER_PLANE_HOST_FIXTURE"
 
     static func isImported(by source: String) -> Bool {
         source.range(of: #"(?m)^import \#(capabilityModuleNameForSwiftc)\s*$"#, options: .regularExpression) != nil
@@ -410,17 +427,26 @@ enum CapabilityStub {
         try await builder.directory()
     }
 
-    static func environment(fixture: String?) -> [String: String] {
-        [locationFixtureKey: fixture ?? "denied"]
+    static func environment(fixture: ProgramCapabilityFixture) -> [String: String] {
+        [
+            locationFixtureKey: fixture.location ?? "denied",
+            hostDataFixtureKey: fixture.host?.data ?? "denied",
+            hostFixtureKey: fixture.host?.host ?? "denied",
+        ]
     }
 
-    static func access(fixture: String?) -> CapabilityAccess {
-        guard let fixture else { return .none }
-        guard let provider = FixedLocationProvider(fixture: fixture) else {
-            Issue.record("malformed location fixture \(fixture.debugDescription) in Conformance/capability-fixtures.json")
+    static func access(fixture: ProgramCapabilityFixture) -> CapabilityAccess {
+        guard var access = (fixture.host ?? HostFixture()).access() else {
+            Issue.record("malformed fixture in Conformance/host-fixtures.json: \(String(describing: fixture.host))")
             return .none
         }
-        return CapabilityAccess(location: .granted(provider))
+        guard let location = fixture.location else { return access }
+        guard let provider = FixedLocationProvider(fixture: location) else {
+            Issue.record("malformed location fixture \(location.debugDescription) in Conformance/capability-fixtures.json")
+            return .none
+        }
+        access.location = .granted(provider)
+        return access
     }
 }
 
@@ -428,6 +454,11 @@ enum CapabilityStub {
     #expect(!ConformanceLayout.capabilityFixtures.isEmpty)
     for (path, fixture) in ConformanceLayout.capabilityFixtures {
         #expect(FixedLocationProvider(fixture: fixture) != nil, "\(path): \(fixture.debugDescription)")
+        #expect(FileManager.default.fileExists(atPath: ConformanceLayout.conformanceRoot.appending(path: path).path), "\(path) does not exist")
+    }
+    #expect(!ConformanceLayout.hostFixtures.isEmpty)
+    for (path, fixture) in ConformanceLayout.hostFixtures {
+        #expect(fixture.access() != nil, "\(path)")
         #expect(FileManager.default.fileExists(atPath: ConformanceLayout.conformanceRoot.appending(path: path).path), "\(path) does not exist")
     }
 }
@@ -806,7 +837,7 @@ private func pressTime(of source: String) async -> Duration? {
 @Test("Accepted program matches swiftc", arguments: ConformanceLayout.acceptedPrograms)
 func acceptedProgramMatchesSwiftc(program: ConformanceProgram) async throws {
     let source = try program.source()
-    let fixture = ConformanceLayout.locationFixture(for: program.relativePath)
+    let fixture = ConformanceLayout.capabilityFixture(for: program.relativePath)
     let binary = try await NativeCompiler.compiledProgram(source: source, trapping: false)
     let native = try await ProcessRunner.run(executable: binary, arguments: [], environment: CapabilityStub.environment(fixture: fixture), timeout: 60)
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
@@ -2098,8 +2129,8 @@ struct LiveWindowTests {
 func checkInteractiveProgram(_ interaction: Interaction, shape: BridgeShape = .processDefault, ledger: TypedChainLedger? = nil) async throws {
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
     try ClockReading.refuse(source)
-    let fixture = ConformanceLayout.locationFixture(for: "Interactive/\(interaction.file)")
-    let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps, animates: interaction.animates, fixture: fixture)
+    let fixture = ConformanceLayout.capabilityFixture(for: "Interactive/\(interaction.file)")
+    let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps, animates: interaction.animates, fixture: fixture.cacheLabel)
     let native = try await NativeRuns.result(of: binary, writing: nil, environment: CapabilityStub.environment(fixture: fixture))
     let directory = native.directory
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
@@ -2174,7 +2205,7 @@ func checkInteractiveProgramInItsOwnProcess(_ interaction: Interaction) async th
     let source = try String(contentsOf: interaction.url, encoding: .utf8)
     try ClockReading.refuse(source)
     let binary = try await NativeCompiler.compiledInteractive(source: source, steps: interaction.steps, animates: false, fixture: nil)
-    let native = try await NativeRuns.result(of: binary, writing: nil, environment: CapabilityStub.environment(fixture: nil))
+    let native = try await NativeRuns.result(of: binary, writing: nil, environment: CapabilityStub.environment(fixture: ProgramCapabilityFixture()))
     #expect(native.exit == .exited(0), "swiftc build ended with \(native.exit)")
     let directory = FileManager.default.temporaryDirectory.appending(path: "paperplane-steps-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -2931,7 +2962,7 @@ func oversizedViewsProduceNoImage(side: String, height: String) throws {
 @Test("Trapping program traps like swiftc", arguments: ConformanceLayout.trappingPrograms)
 func trappingProgramTrapsLikeSwiftc(program: ConformanceProgram) async throws {
     let source = try program.source()
-    let fixture = ConformanceLayout.locationFixture(for: program.relativePath)
+    let fixture = ConformanceLayout.capabilityFixture(for: program.relativePath)
     let binary = try await NativeCompiler.compiledProgram(source: source, trapping: true)
     let native = try await ProcessRunner.run(executable: binary, arguments: [], environment: CapabilityStub.environment(fixture: fixture), timeout: 60)
     #expect(native.exit.failedAtRuntime, "swiftc build ended with \(native.exit) instead of trapping")

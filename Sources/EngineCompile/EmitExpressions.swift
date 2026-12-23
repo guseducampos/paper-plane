@@ -210,8 +210,8 @@ extension FunctionEmitter {
             let source = allocate(size)
             emit(value, into: source)
             emitBinding(.makeConstant, target.ref, source.raw, source.ref, size.raw, size.ref)
-        case .stateSlot(let index, let defaultValue):
-            emitStateSlot(index: index, defaultValue, into: target.ref)
+        case .stateSlot(let index, let defaultValue, let declared):
+            emitStateSlot(index: module.stateSlot(index, declaredBy: declared), defaultValue, into: target.ref)
         case .viewScope(let site, let inner):
             emitWide(.viewEnter, 0, site)
             emit(inner, into: target)

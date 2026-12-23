@@ -327,6 +327,8 @@ public struct Program: Sendable {
     public var costlyViewAPIs: Set<Int>
     public var formRowGroupAPIs: Set<Int>
     public var unavailableViewAPIs: Set<Int>
+    public var describedStates: [DescribedState]
+    public var nominalStateShapes: [NominalStateShape]
 
     public init(
         functions: [FunctionCode],
@@ -354,7 +356,9 @@ public struct Program: Sendable {
         buttonAPIs: Set<Int> = [],
         costlyViewAPIs: Set<Int> = [],
         formRowGroupAPIs: Set<Int> = [],
-        unavailableViewAPIs: Set<Int> = []
+        unavailableViewAPIs: Set<Int> = [],
+        describedStates: [DescribedState] = [],
+        nominalStateShapes: [NominalStateShape] = []
     ) {
         self.functions = functions
         self.rawConstants = rawConstants
@@ -382,6 +386,8 @@ public struct Program: Sendable {
         self.costlyViewAPIs = costlyContainerAPIs.union(costlyViewAPIs)
         self.formRowGroupAPIs = formRowGroupAPIs.union([conditionalViewAPI, forEachViewAPI, forEachElementAPI])
         self.unavailableViewAPIs = unavailableViewAPIs
+        self.describedStates = describedStates
+        self.nominalStateShapes = nominalStateShapes
     }
 }
 

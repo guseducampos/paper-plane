@@ -9,9 +9,14 @@ public enum HostCapabilityFailure: Error, Sendable, Equatable {
 public protocol HostDataProvider: Sendable {
     func readData(forKey key: String) async throws -> Data
     func answerAvailableAtOnce(forKey key: String) -> Result<Data, HostCapabilityFailure>?
+    func nextData(forKey key: String, after last: Data?) async throws -> Data
 }
 
 extension HostDataProvider {
+    public func nextData(forKey key: String, after last: Data?) async throws -> Data {
+        throw HostCapabilityFailure.unavailable
+    }
+
     public func answerAvailableAtOnce(forKey key: String) -> Result<Data, HostCapabilityFailure>? {
         nil
     }
@@ -22,12 +27,10 @@ public struct HostDataLimits: Sendable, Equatable {
     public var maximumConcurrentRequests = 8
     public var maximumBytes = 4 << 20
     public var timeout: Duration = .seconds(10)
+    public var maximumConcurrentWaits = 8
+    public var minimumUpdateInterval: Duration = .milliseconds(100)
 
     public init() {}
-
-    var timeoutSeconds: Double {
-        max(Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18, 0.001)
-    }
 }
 
 public struct HostDataAccess: Sendable {
@@ -48,25 +51,52 @@ public struct HostDataAccess: Sendable {
     }
 }
 
+private final class DeliveredSteps: @unchecked Sendable {
+    private let lock = NSLock()
+    private var indexes: [String: Int] = [:]
+
+    func current(of key: String) -> Int {
+        lock.withLock { indexes[key] ?? 0 }
+    }
+
+    func advance(_ key: String, to index: Int) {
+        lock.withLock { indexes[key] = index }
+    }
+}
+
 public struct FixedHostDataProvider: HostDataProvider {
     public enum Answer: Sendable, Equatable {
-        case values([String: Data])
+        case values([String: [Data]])
         case failure(HostCapabilityFailure)
         case never
     }
 
+    private struct Entry: Decodable {
+        let values: [String]
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let value = try? container.decode(String.self) {
+                values = [value]
+            } else {
+                values = try container.decode([String].self)
+            }
+        }
+    }
+
     public let answer: Answer
+    private let delivered = DeliveredSteps()
 
     public init(_ answer: Answer) {
         self.answer = answer
     }
 
     public init(entries: [String: Data]) {
-        self.answer = .values(entries)
+        self.answer = .values(entries.mapValues { [$0] })
     }
 
     public init(strings: [String: String]) {
-        self.answer = .values(strings.mapValues { Data($0.utf8) })
+        self.answer = .values(strings.mapValues { [Data($0.utf8)] })
     }
 
     public init?(fixture: String) {
@@ -75,19 +105,21 @@ public struct FixedHostDataProvider: HostDataProvider {
         case "unavailable": answer = .failure(.unavailable)
         case "pending": answer = .never
         default:
-            guard let raw = fixture.data(using: .utf8),
-                  let decoded = try? JSONDecoder().decode([String: String].self, from: raw) else {
-                return nil
-            }
-            answer = .values(decoded.mapValues { Data($0.utf8) })
+            guard let entries = try? JSONDecoder().decode([String: Entry].self, from: Data(fixture.utf8)),
+                  entries.values.allSatisfy({ Self.changesWithEveryStep($0.values) }) else { return nil }
+            answer = .values(entries.mapValues { $0.values.map { Data($0.utf8) } })
         }
+    }
+
+    private static func changesWithEveryStep(_ values: [String]) -> Bool {
+        !values.isEmpty && zip(values, values.dropFirst()).allSatisfy { $0 != $1 }
     }
 
     public func answerAvailableAtOnce(forKey key: String) -> Result<Data, HostCapabilityFailure>? {
         switch answer {
-        case .values(let map):
-            if let data = map[key] { return .success(data) }
-            return .failure(.unavailable)
+        case .values(let entries):
+            guard let steps = entries[key], let current = step(of: steps, at: delivered.current(of: key)) else { return .failure(.unavailable) }
+            return .success(current)
         case .failure(let failure):
             return .failure(failure)
         case .never:
@@ -96,16 +128,26 @@ public struct FixedHostDataProvider: HostDataProvider {
     }
 
     public func readData(forKey key: String) async throws -> Data {
-        switch answer {
-        case .values(let map):
-            guard let data = map[key] else { throw HostCapabilityFailure.unavailable }
-            return data
-        case .failure(let failure):
-            throw failure
-        case .never:
-            try await Task.sleep(for: .seconds(86_400))
-            throw HostCapabilityFailure.unavailable
-        }
+        guard let answer = answerAvailableAtOnce(forKey: key) else { return try await waitForever() }
+        return try answer.get()
+    }
+
+    public func nextData(forKey key: String, after last: Data?) async throws -> Data {
+        let current = try await readData(forKey: key)
+        guard current == last, case .values(let entries) = answer, let steps = entries[key] else { return current }
+        let index = delivered.current(of: key) + 1
+        guard let next = step(of: steps, at: index) else { return try await waitForever() }
+        delivered.advance(key, to: index)
+        return next
+    }
+
+    private func step(of steps: [Data], at index: Int) -> Data? {
+        steps.indices.contains(index) ? steps[index] : nil
+    }
+
+    private func waitForever() async throws -> Data {
+        try await Task.sleep(for: .seconds(86_400))
+        throw HostCapabilityFailure.unavailable
     }
 }
 
@@ -113,30 +155,29 @@ public enum HostAction: Sendable, Equatable {
     case prompt(String)
     case emit(name: String, payload: String)
     case copy(String)
-
-    init(_ kind: HostActionKind) {
-        switch kind {
-        case .prompt(let text): self = .prompt(text)
-        case .emit(let name, let payload): self = .emit(name: name, payload: payload)
-        case .copy(let text): self = .copy(text)
-        }
-    }
-
-    var payloadBytes: Int {
-        switch self {
-        case .prompt(let text): text.utf8.count
-        case .emit(let name, let payload): name.utf8.count + payload.utf8.count
-        case .copy(let text): text.utf8.count
-        }
-    }
 }
 
 public protocol HostProvider: Sendable {
     func perform(_ action: HostAction) async throws
     func answerAvailableAtOnce(for action: HostAction) -> Result<Void, HostCapabilityFailure>?
+    func respond(to call: HostCall) async throws -> Data
+    func answerAvailableAtOnce(forCall call: HostCall) -> Result<Data, HostCapabilityFailure>?
+    func approve(_ call: HostCall) async -> Bool
 }
 
 extension HostProvider {
+    public func respond(to call: HostCall) async throws -> Data {
+        throw HostCapabilityFailure.unavailable
+    }
+
+    public func answerAvailableAtOnce(forCall call: HostCall) -> Result<Data, HostCapabilityFailure>? {
+        nil
+    }
+
+    public func approve(_ call: HostCall) async -> Bool {
+        false
+    }
+
     public func answerAvailableAtOnce(for action: HostAction) -> Result<Void, HostCapabilityFailure>? {
         nil
     }
@@ -146,12 +187,32 @@ public struct HostLimits: Sendable, Equatable {
     public var maximumRequestsPerMinute = 30
     public var maximumConcurrentRequests = 4
     public var maximumPayloadBytes = 64 << 10
+    public var maximumReplyBytes = 4 << 20
+    public var maximumApprovalsPerMinute = 5
     public var timeout: Duration = .seconds(10)
+    public var callTimeout: Duration = .seconds(60)
 
     public init() {}
 
-    var timeoutSeconds: Double {
-        max(Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18, 0.001)
+    func timeout(for kind: HostActionKind) -> Duration {
+        if case .call = kind { return callTimeout }
+        return timeout
+    }
+}
+
+extension Duration {
+    var inSeconds: Double {
+        max(Double(components.seconds) + Double(components.attoseconds) / 1e18, 0.001)
+    }
+}
+
+extension HostActionKind {
+    var payloadBytes: Int {
+        switch self {
+        case .prompt(let text), .copy(let text): text.utf8.count
+        case .emit(let name, let payload): name.utf8.count + payload.utf8.count
+        case .call(let name, let payload): name.utf8.count + payload.count
+        }
     }
 }
 
@@ -176,14 +237,32 @@ public struct HostAccess: Sendable {
 public final class RecordingHostProvider: HostProvider, @unchecked Sendable {
     private let lock = NSLock()
     private var storedActions: [HostAction] = []
+    private var storedCalls: [HostCall] = []
+    private var storedApprovals: [HostCall] = []
     private let handler: (@Sendable (HostAction) -> Result<Void, HostCapabilityFailure>)?
+    private let replies: [String: Data]
+    private let approves: Bool
 
-    public init(handler: (@Sendable (HostAction) -> Result<Void, HostCapabilityFailure>)? = nil) {
+    public init(
+        replies: [String: String] = [:],
+        approves: Bool = false,
+        handler: (@Sendable (HostAction) -> Result<Void, HostCapabilityFailure>)? = nil
+    ) {
+        self.replies = replies.mapValues { Data($0.utf8) }
+        self.approves = approves
         self.handler = handler
     }
 
     public var actions: [HostAction] {
         lock.withLock { storedActions }
+    }
+
+    public var calls: [HostCall] {
+        lock.withLock { storedCalls }
+    }
+
+    public var approvalRequests: [HostCall] {
+        lock.withLock { storedApprovals }
     }
 
     public func answerAvailableAtOnce(for action: HostAction) -> Result<Void, HostCapabilityFailure>? {
@@ -197,256 +276,66 @@ public final class RecordingHostProvider: HostProvider, @unchecked Sendable {
             throw error
         }
     }
+
+    public func respond(to call: HostCall) async throws -> Data {
+        lock.withLock { storedCalls.append(call) }
+        guard let reply = replies[call.name] else { throw HostCapabilityFailure.unavailable }
+        return reply
+    }
+
+    public func approve(_ call: HostCall) async -> Bool {
+        lock.withLock { storedApprovals.append(call) }
+        return approves
+    }
 }
 
-private func hostDataResult(of answer: Result<Data, HostCapabilityFailure>, asText: Bool, maximumBytes: Int) -> HostDataResult {
-    switch answer {
-    case .success(let data):
-        guard data.count <= maximumBytes else { return .failure(.unavailable) }
-        if asText {
-            guard let text = String(data: data, encoding: .utf8) else { return .failure(.unavailable) }
-            return .text(text)
+public struct FixedHostProvider: HostProvider {
+    public enum Answer: Sendable, Equatable {
+        case allow
+        case replies([String: Data])
+        case failure(HostCapabilityFailure)
+        case never
+    }
+
+    public let answer: Answer
+
+    public init(_ answer: Answer) {
+        self.answer = answer
+    }
+
+    public init?(fixture: String) {
+        switch fixture {
+        case "denied": answer = .failure(.denied)
+        case "unavailable": answer = .failure(.unavailable)
+        case "pending": answer = .never
+        case "allow": answer = .allow
+        default:
+            guard let replies = try? JSONDecoder().decode([String: String].self, from: Data(fixture.utf8)) else { return nil }
+            answer = .replies(replies.mapValues { Data($0.utf8) })
         }
-        return .data(data)
-    case .failure(.denied):
-        return .failure(.denied)
-    case .failure(.unavailable):
-        return .failure(.unavailable)
     }
-}
 
-private func refusedHostData(_ refusal: CapabilityRefusal) -> HostDataResult {
-    switch refusal.reason {
-    case .notGranted, .noProvider: .failure(.denied)
-    case .tooManyRequests, .tooManyInFlight, .providerTimedOut, .payloadTooLarge: .failure(.unavailable)
+    public func perform(_ action: HostAction) async throws {
+        _ = try await replies()
     }
-}
 
-private func hostActionResult(of answer: Result<Void, HostCapabilityFailure>) -> HostActionResult {
-    switch answer {
-    case .success: .ok
-    case .failure(.denied): .failure(.denied)
-    case .failure(.unavailable): .failure(.unavailable)
+    public func respond(to call: HostCall) async throws -> Data {
+        guard let reply = try await replies()[call.name] else { throw HostCapabilityFailure.unavailable }
+        return reply
     }
-}
 
-private func refusedHostAction(_ refusal: CapabilityRefusal) -> HostActionResult {
-    switch refusal.reason {
-    case .notGranted, .noProvider: .failure(.denied)
-    case .tooManyRequests, .tooManyInFlight, .providerTimedOut, .payloadTooLarge: .failure(.unavailable)
+    public func approve(_ call: HostCall) async -> Bool {
+        true
     }
-}
 
-private func askHostDataProvider(_ provider: any HostDataProvider, key: String, asText: Bool, maximumBytes: Int) async -> HostDataResult {
-    do {
-        let data = try await provider.readData(forKey: key)
-        return hostDataResult(of: .success(data), asText: asText, maximumBytes: maximumBytes)
-    } catch let failure as HostCapabilityFailure {
-        return hostDataResult(of: .failure(failure), asText: asText, maximumBytes: maximumBytes)
-    } catch {
-        return .failure(.unavailable)
-    }
-}
-
-private func askHostProvider(_ provider: any HostProvider, action: HostAction) async -> HostActionResult {
-    do {
-        try await provider.perform(action)
-        return .ok
-    } catch let failure as HostCapabilityFailure {
-        return hostActionResult(of: .failure(failure))
-    } catch {
-        return .failure(.unavailable)
-    }
-}
-
-private final class HostDataResultBox: @unchecked Sendable {
-    var result: HostDataResult = .failure(.unavailable)
-}
-
-private final class HostActionResultBox: @unchecked Sendable {
-    var result: HostActionResult = .failure(.unavailable)
-}
-
-func answerHostDataAndWait(_ request: HostDataRequestRecord, access: HostDataAccess, ledger: inout CapabilityLedger) -> HostDataResult {
-    if let refusal = ledger.admitHostData(access, inFlight: 0) {
-        return refusedHostData(refusal)
-    }
-    guard let provider = access.provider else { return .failure(.unavailable) }
-    if let immediate = provider.answerAvailableAtOnce(forKey: request.key) {
-        return hostDataResult(of: immediate, asText: request.asText, maximumBytes: access.limits.maximumBytes)
-    }
-    let done = DispatchSemaphore(value: 0)
-    let box = HostDataResultBox()
-    let maxBytes = access.limits.maximumBytes
-    let task = Task.detached {
-        box.result = await askHostDataProvider(provider, key: request.key, asText: request.asText, maximumBytes: maxBytes)
-        done.signal()
-    }
-    if done.wait(timeout: .now() + access.limits.timeoutSeconds) == .timedOut {
-        task.cancel()
-        ledger.hostDataProviderTimedOut = true
-        return .failure(.unavailable)
-    }
-    return box.result
-}
-
-func answerHostActionAndWait(_ request: HostActionRequestRecord, access: HostAccess, ledger: inout CapabilityLedger) -> HostActionResult {
-    let action = HostAction(request.kind)
-    if let refusal = ledger.admitHostAction(access, payloadBytes: action.payloadBytes, inFlight: 0) {
-        return refusedHostAction(refusal)
-    }
-    guard let provider = access.provider else { return .failure(.unavailable) }
-    if let immediate = provider.answerAvailableAtOnce(for: action) {
-        return hostActionResult(of: immediate)
-    }
-    let done = DispatchSemaphore(value: 0)
-    let box = HostActionResultBox()
-    let task = Task.detached {
-        box.result = await askHostProvider(provider, action: action)
-        done.signal()
-    }
-    if done.wait(timeout: .now() + access.limits.timeoutSeconds) == .timedOut {
-        task.cancel()
-        ledger.hostProviderTimedOut = true
-        return .failure(.unavailable)
-    }
-    return box.result
-}
-
-struct HostDataFlight {
-    let id: Int
-    let asked: Task<Void, Never>
-    let timeout: ScheduledWake
-}
-
-struct HostActionFlight {
-    let id: Int
-    let asked: Task<Void, Never>
-    let timeout: ScheduledWake
-}
-
-extension ProgramSession {
-    @MainActor
-    func beginHostDataRequest(_ request: HostDataRequestRecord, for task: Int) {
-        guard !machine.isTaskCancelled(task) else {
-            wakeAtOnce(task)
-            return
+    private func replies() async throws -> [String: Data] {
+        switch answer {
+        case .allow: return [:]
+        case .replies(let replies): return replies
+        case .failure(let failure): throw failure
+        case .never:
+            try await Task.sleep(for: .seconds(86_400))
+            throw HostCapabilityFailure.unavailable
         }
-        let access = capabilityAccess.hostData
-        if let refusal = capabilityLedger.admitHostData(access, inFlight: hostDataFlights.count) {
-            capabilityRefused?(refusal)
-            machine.answerHostDataRequestAtOnce(request.id, with: refusedHostData(refusal))
-            wakeAtOnce(task)
-            return
-        }
-        guard let provider = access.provider else { return }
-        let maxBytes = access.limits.maximumBytes
-        if let answer = provider.answerAvailableAtOnce(forKey: request.key) {
-            machine.answerHostDataRequestAtOnce(request.id, with: hostDataResult(of: answer, asText: request.asText, maximumBytes: maxBytes))
-            wakeAtOnce(task)
-            return
-        }
-        let relay = HostCapabilityRelay(self)
-        let asked = Task.detached {
-            let result = await askHostDataProvider(provider, key: request.key, asText: request.asText, maximumBytes: maxBytes)
-            await MainActor.run {
-                relay.session?.hostDataFinished(task: task, id: request.id, result: result)
-            }
-        }
-        let timeout = clock.schedule(after: access.limits.timeout) { [weak self] in
-            self?.hostDataFinished(task: task, id: request.id, result: .failure(.unavailable))
-        }
-        hostDataFlights[task] = HostDataFlight(id: request.id, asked: asked, timeout: timeout)
-    }
-
-    @MainActor
-    func hostDataFinished(task: Int, id: Int, result: HostDataResult) {
-        guard !isSessionClosed, let flight = hostDataFlights[task], flight.id == id else { return }
-        hostDataFlights[task] = nil
-        flight.timeout.cancel()
-        flight.asked.cancel()
-        machine.completeHostDataRequest(id, with: result)
-        deliverResume(task)
-    }
-
-    func cancelHostDataRequest(of task: Int) {
-        guard let flight = hostDataFlights.removeValue(forKey: task) else { return }
-        flight.asked.cancel()
-        flight.timeout.cancel()
-        machine.discardHostDataRequest(flight.id)
-    }
-
-    func cancelAllHostDataRequests() {
-        for flight in hostDataFlights.values {
-            flight.asked.cancel()
-            flight.timeout.cancel()
-        }
-        hostDataFlights = [:]
-    }
-
-    @MainActor
-    func beginHostActionRequest(_ request: HostActionRequestRecord, for task: Int) {
-        guard !machine.isTaskCancelled(task) else {
-            wakeAtOnce(task)
-            return
-        }
-        let access = capabilityAccess.host
-        let action = HostAction(request.kind)
-        if let refusal = capabilityLedger.admitHostAction(access, payloadBytes: action.payloadBytes, inFlight: hostActionFlights.count) {
-            capabilityRefused?(refusal)
-            machine.answerHostActionRequestAtOnce(request.id, with: refusedHostAction(refusal))
-            wakeAtOnce(task)
-            return
-        }
-        guard let provider = access.provider else { return }
-        if let answer = provider.answerAvailableAtOnce(for: action) {
-            machine.answerHostActionRequestAtOnce(request.id, with: hostActionResult(of: answer))
-            wakeAtOnce(task)
-            return
-        }
-        let relay = HostCapabilityRelay(self)
-        let asked = Task.detached {
-            let result = await askHostProvider(provider, action: action)
-            await MainActor.run {
-                relay.session?.hostActionFinished(task: task, id: request.id, result: result)
-            }
-        }
-        let timeout = clock.schedule(after: access.limits.timeout) { [weak self] in
-            self?.hostActionFinished(task: task, id: request.id, result: .failure(.unavailable))
-        }
-        hostActionFlights[task] = HostActionFlight(id: request.id, asked: asked, timeout: timeout)
-    }
-
-    @MainActor
-    func hostActionFinished(task: Int, id: Int, result: HostActionResult) {
-        guard !isSessionClosed, let flight = hostActionFlights[task], flight.id == id else { return }
-        hostActionFlights[task] = nil
-        flight.timeout.cancel()
-        flight.asked.cancel()
-        machine.completeHostActionRequest(id, with: result)
-        deliverResume(task)
-    }
-
-    func cancelHostActionRequest(of task: Int) {
-        guard let flight = hostActionFlights.removeValue(forKey: task) else { return }
-        flight.asked.cancel()
-        flight.timeout.cancel()
-        machine.discardHostActionRequest(flight.id)
-    }
-
-    func cancelAllHostActionRequests() {
-        for flight in hostActionFlights.values {
-            flight.asked.cancel()
-            flight.timeout.cancel()
-        }
-        hostActionFlights = [:]
-    }
-}
-
-private final class HostCapabilityRelay: @unchecked Sendable {
-    weak var session: ProgramSession?
-
-    init(_ session: ProgramSession) {
-        self.session = session
     }
 }

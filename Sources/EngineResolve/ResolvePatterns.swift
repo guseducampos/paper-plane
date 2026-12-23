@@ -168,6 +168,11 @@ extension Resolver {
         return base.as(DeclReferenceExprSyntax.self)?.baseName.text == "Optional"
     }
 
+    private func names(_ enumeration: EnumDecl, as name: String) -> Bool {
+        guard case .enumeration(let found)? = nominalType(named: name) else { return false }
+        return found === enumeration
+    }
+
     private func enumCasePattern(
         _ node: MemberAccessExprSyntax,
         arguments: LabeledExprListSyntax?,
@@ -183,7 +188,7 @@ extension Resolver {
                 throw failure(.typeMismatch, at: at, item: "pattern \(text(of: base)).\(name) does not match \(enumeration.name)")
             }
         }
-        if let base = node.base?.as(DeclReferenceExprSyntax.self), base.baseName.text != enumeration.name {
+        if let base = node.base?.as(DeclReferenceExprSyntax.self), base.baseName.text != enumeration.name, !names(enumeration, as: base.baseName.text) {
             throw failure(.typeMismatch, at: at, item: "pattern \(base.baseName.text).\(name) does not match \(enumeration.name)")
         }
         guard let enumCase = enumeration.cases.first(where: { $0.name == name }) else {

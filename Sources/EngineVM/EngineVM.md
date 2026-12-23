@@ -175,7 +175,9 @@ An action belongs to a place in the tree, and a render drops the actions of plac
 - `LibraryDates.swift`: the clock, dates, time zones, calendars and date formatting.
 - `LibraryJSON.swift`: `Data` conversions and JSON decoding.
 - `LibraryJSONEncoding.swift`: JSON encoding.
-- `LibraryNetwork.swift`: `URL` operations, and the request and location records a host answers.
+- `LibraryNetwork.swift`: `URL` operations, and the request, location, host data and host action records a host answers. `Host.call` starts as a host action and takes its reply through the host data result, because both return `Data`.
+- `StateSnapshots.swift`: `Machine.stateSnapshot()`, which walks the mounted `@State` boxes by their `StateShape` within limits on depth, values and text.
+- `JSONValue.swift`: the JSON value a snapshot, a manifest and a host call share.
 - `ColorEquality.swift`: `==` on two `Color` values, read from their storage.
 - `LoadedImage.swift`: decoding a loaded image with ImageIO under the pixel caps, charged to the decoded-image budget for its rows padded to 64 bytes, and refused when the decoded image holds wider rows or more bits per pixel than it was charged for.
 - `ViewNode.swift`: the view tree handed to the bridge, the key of an edited row (`editedRowKey(at:)`, read from eager rows or a lazy rows node, shared by the bridge and the session), `BatchTransaction`, and the types of the update protocol between a session and the bridge: `BatchRun` (a batch changed state, with its update's animation groups so far, changed nothing, found the session busy, or stopped the program), `RenderedUpdate` (an update's earlier groups' trees and transactions and its final tree), `UpdateRender` (rendered, paused, busy, nothing pending or stopped) and `ProgramUpdates`, the three closures a host hands `ProgramModel`.

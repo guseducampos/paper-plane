@@ -185,7 +185,8 @@ extension Resolver {
     func stateSlot(_ field: StructField, in structure: StructDecl, defaultValue: Expr) -> Expr {
         let boxes = structure.fields.filter(\.isStateBox)
         let index = boxes.firstIndex { $0 === field } ?? boxes.count
-        return Expr(.stateSlot(index: index, defaultValue: defaultValue), type: field.type, position: defaultValue.position)
+        let declared = field.isFocusState ? nil : DeclaredState(view: structure, field: field)
+        return Expr(.stateSlot(index: index, defaultValue: defaultValue, declared: declared), type: field.type, position: defaultValue.position)
     }
 
     func resolveStateProperty(_ node: VariableDeclSyntax, in structure: StructDecl) {

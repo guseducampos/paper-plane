@@ -6,8 +6,9 @@ One module holds every capability, so a program writes one import, `import Capab
 
 ## What it builds
 
-- `Host`: `@MainActor` async throwing actions `Host.sendPrompt(_:)`, `Host.emit(_:payload:)`, and `Host.copy(_:)` that let an interactive card trigger host actions (follow-up chat prompts, structured events, or clipboard copies). Throws `Host.Failure.denied` or `.unavailable`, and `CancellationError` when cancelled.
-- `HostData`: `@MainActor` async throwing reads `HostData.read(_:) -> Data` and `HostData.text(_:) -> String` that fetch keyed payloads injected by the host app. Throws `HostData.Failure.denied` or `.unavailable`, and `CancellationError` when cancelled.
+- `Host`: `@MainActor` async throwing actions. `Host.call(_:payload:) -> Data` runs a host action and returns its reply. `Host.emit(_:payload:)` reports an event, `Host.sendPrompt(_:)` proposes a message and `Host.copy(_:)` copies text. They throw `HostFailure.denied` or `.unavailable`, and `CancellationError` when cancelled.
+- `HostFailure`: another name for `Host.Failure`. Foundation has its own `Host` class on macOS, so Swift rejects the type `Host.Failure`, and the pattern `catch Host.Failure.denied`, in a file that imports SwiftUI. The resolver rejects both there and names this alias.
+- `HostData`: `@MainActor` async throwing reads. `HostData.read(_:) -> Data` and `HostData.text(_:) -> String` return the current value of a key. `HostData.next(_:) -> Data` waits until the value differs from the last one this program received. They throw `HostData.Failure.denied` or `.unavailable`, and `CancellationError` when cancelled.
 - `Location`: `Location.current()`, an async throwing call on the main actor that returns a `Location.Fix` with a `Location.Coordinate` (`latitude`, `longitude`), a `horizontalAccuracy` in meters and the `timestamp` the provider took it at. It throws `Location.Failure.denied` or `.unavailable`, whose `errorDescription` is a fixed English sentence, and `CancellationError` when its task is cancelled first. The structs' initializers are internal, so a program cannot make up a fix.
 - `MetalShaderView`: `MetalShaderView(fragment:time:touch:parameters:)`, a pure-rendering SwiftUI view stub (draws a black placeholder under `swiftc` while the engine compiles and renders the sandboxed MSL fragment on the GPU) checked against the resolver's capability interface table. It accesses no host data or user permissions, so it is governed by static/runtime MSL validation and VM node/argument limits rather than `CapabilityAccess`.
 
@@ -29,7 +30,14 @@ In a `swiftc` build the stub answers from the `PAPER_PLANE_LOCATION_FIXTURE` env
 
 SwiftPM builds this target so the stub always compiles in Swift 6 mode. The conformance harness builds it again with `swiftc` into a static library under `.build/conformance-cache` and links it only into programs that import it.
 
-In `swiftc` builds, `HostData` reads from `PAPER_PLANE_HOST_DATA_FIXTURE` (a JSON object mapping string keys to UTF-8 strings, or `denied` / `unavailable` / `pending`), and `Host` reads from `PAPER_PLANE_HOST_FIXTURE` (`allow`, `denied`, `unavailable`, or `pending`), each yielding once with `Task.yield()` before answering just like `Location.current()`.
+In `swiftc` builds, two variables answer the host calls. Each call yields once before it answers, like `Location.current()`.
+
+| Variable | Values |
+|---|---|
+| `PAPER_PLANE_HOST_DATA_FIXTURE` | `denied`, `unavailable`, `pending`, or a JSON object. Each key maps to a string, or to an array of strings that `HostData.next` steps through. An empty array, or two equal neighbors, is malformed. |
+| `PAPER_PLANE_HOST_FIXTURE` | `allow`, `denied`, `unavailable`, `pending`, or a JSON object of replies for `Host.call`. An action it does not list is unavailable. |
+
+`Conformance/host-fixtures.json` holds both for each program.
 
 ## Files
 

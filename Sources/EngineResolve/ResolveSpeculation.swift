@@ -27,6 +27,7 @@ struct SpeculationCounts {
     let deferredStatementBodies: Int
     let escapingClosures: Int
     let literalURLs: Int
+    let capabilityNames: Int
     let genericSendableArguments: Int
     let localizedDescriptionUses: Int
     let errorDescriptions: Int
@@ -186,6 +187,7 @@ extension Resolver {
             deferredStatementBodies: deferredStatementBodies.count,
             escapingClosures: escapingClosures.count,
             literalURLs: literalURLs.count,
+            capabilityNames: capabilityNames.count,
             genericSendableArguments: genericSendableArguments.count,
             localizedDescriptionUses: localizedDescriptionUses.count,
             errorDescriptions: errorDescriptions.count,
@@ -268,6 +270,7 @@ extension Resolver {
         deferredStatementBodies.trim(to: counts.deferredStatementBodies)
         escapingClosures.trim(to: counts.escapingClosures)
         literalURLs.trim(to: counts.literalURLs)
+        capabilityNames.trim(to: counts.capabilityNames)
         genericSendableArguments.trim(to: counts.genericSendableArguments)
         localizedDescriptionUses.trim(to: counts.localizedDescriptionUses)
         errorDescriptions.trim(to: counts.errorDescriptions)

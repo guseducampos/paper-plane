@@ -358,6 +358,8 @@ private struct InterfaceReader {
                 let path = "\(capabilityModuleName).\(structure.name.text)"
                 lines.append("\(path): struct, \(conformances(structure.inheritanceClause))")
                 readMembers(structure.memberBlock, path: path, isEnum: false)
+            } else if let alias = declaration.as(TypeAliasDeclSyntax.self), isPublic(alias.modifiers) {
+                lines.append("\(capabilityModuleName).\(alias.name.text): typealias \(alias.initializer.value.trimmedDescription)")
             }
         }
     }

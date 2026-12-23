@@ -491,7 +491,7 @@ A program declares at most 256 protocols, and a protocol takes at most 256 requi
 - `OperatorFolding.swift`: operator precedence.
 - `InitializationFlow.swift`: definite initialization.
 - `ResolveTasks.swift`: async functions, `await`, `Task { }`, `Task.sleep`, cancellation, `.task`, the task invoker, and the concurrency features that are rejected.
-- `ResolveCapabilities.swift`: the `Capabilities` module's table, its types (`Host`, `HostData`, `Location`), `Host.sendPrompt`/`emit`/`copy`, `HostData.read`/`text`, `Location.current()`, and the rejections around them.
+- `ResolveCapabilities.swift`: the `Capabilities` module's table, its types (`Host`, `HostData`, `Location`), `Host.sendPrompt`/`emit`/`copy`/`call`, `HostData.read`/`text`/`next`, `Location.current()`, the literal names a program passes to them (`LiteralCapabilityName`, which `Engine` checks against the host's manifest), and the rejections around them, including `Host.Failure` as a type beside SwiftUI, which Swift finds ambiguous with Foundation's `Host`.
 - `ResolveErrors.swift`: `Error` and `LocalizedError` types, `any Error`, `throw`, `try`, `try?`, `try!`, `do` and `catch`, the checks that every throwing call is marked and handled, and `localizedDescription`.
 - `ResolveErrorFlow.swift`: which errors can arrive at each catch binding, for printing an `any Error`.
 - `ResolveTimers.swift`: `Timer.publish` properties of `ContentView`, `onReceive` and stopping a timer.

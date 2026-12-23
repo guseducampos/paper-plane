@@ -169,7 +169,8 @@ final class HostState: ObservableObject {
                     continue
                 }
                 let fixture = try? String(contentsOf: directory.appending(path: "\(name).location"), encoding: .utf8)
-                let (output, status) = runToEnd(source, capabilities: capabilities(fixture: fixture))
+                let hostFixture = try? String(contentsOf: directory.appending(path: "\(name).host"), encoding: .utf8)
+                let (output, status) = runToEnd(source, capabilities: capabilities(fixture: fixture, hostFixture: hostFixture))
                 log.write(output, to: "\(name).out")
                 log.write(status + "\n", to: "\(name).status")
                 await Task.yield()
@@ -178,7 +179,8 @@ final class HostState: ObservableObject {
         }
     }
 
-    private func capabilities(fixture: String?) -> CapabilityAccess {
+    private func capabilities(fixture: String?, hostFixture: String?) -> CapabilityAccess {
+        if let access = hostFixture.flatMap(HostFixture.init(json:))?.access() { return access }
         guard let fixture, let provider = FixedLocationProvider(fixture: fixture.trimmingCharacters(in: .whitespacesAndNewlines)) else { return .none }
         return CapabilityAccess(location: .granted(provider))
     }

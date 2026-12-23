@@ -199,3 +199,13 @@ public final class EnumDecl: Hashable {
         hasher.combine(ObjectIdentifier(self))
     }
 }
+
+public struct DeclaredState {
+    public let view: StructDecl
+    public let field: StructField
+
+    public init(view: StructDecl, field: StructField) {
+        self.view = view
+        self.field = field
+    }
+}

@@ -1,0 +1,4 @@
+{
+  "Accepted/capabilities/host-call-reply.swift": {"host": "{\"search_flights\": \"[{\\\"id\\\":\\\"LA204\\\",\\\"price\\\":380,\\\"note\\\":\\\"nonstop\\\"},{\\\"id\\\":\\\"H2801\\\",\\\"price\\\":295}]\", \"empty\": \"\"}"},
+  "Accepted/capabilities/host-data-next.swift": {"data": "{\"status\": [\"{\\\"gate\\\":\\\"12\\\"}\", \"{\\\"gate\\\":\\\"14\\\"}\", \"{\\\"gate\\\":\\\"9B\\\"}\"], \"note\": \"boarding\"}"}
+}

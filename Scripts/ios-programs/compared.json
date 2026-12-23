@@ -1946,5 +1946,16 @@
         "text": "ab"
       }
     ]
+  },
+  {
+    "file": "Conformance/Interactive/focus-state-beside-sixty-four-states.swift",
+    "steps": [
+      1,
+      {
+        "type": 0,
+        "text": "Ada"
+      },
+      1
+    ]
   }
 ]

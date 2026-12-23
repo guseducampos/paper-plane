@@ -13,6 +13,10 @@ public enum CapabilityRefusalReason: Sendable, Equatable {
     case tooManyInFlight
     case providerTimedOut
     case payloadTooLarge
+    case replyTooLarge
+    case undeclared(name: String)
+    case contractViolation(HostContractViolation)
+    case declined
 }
 
 public struct CapabilityRefusal: Sendable, Equatable {
@@ -29,17 +33,20 @@ public struct CapabilityAccess: Sendable {
     public var location: LocationAccess
     public var hostData: HostDataAccess
     public var host: HostAccess
+    public var manifest: HostManifest?
 
     public static let none = CapabilityAccess()
 
     public init(
         location: LocationAccess = .none,
         hostData: HostDataAccess = .none,
-        host: HostAccess = .none
+        host: HostAccess = .none,
+        manifest: HostManifest? = nil
     ) {
         self.location = location
         self.hostData = hostData
         self.host = host
+        self.manifest = manifest
     }
 }
 
@@ -51,6 +58,7 @@ struct CapabilityLedger {
     private var admittedLocations: [ContinuousClock.Instant] = []
     private var admittedHostData: [ContinuousClock.Instant] = []
     private var admittedHostActions: [ContinuousClock.Instant] = []
+    private var admittedApprovals: [ContinuousClock.Instant] = []
     var locationProviderTimedOut = false
     var hostDataProviderTimedOut = false
     var hostProviderTimedOut = false
@@ -89,7 +97,21 @@ struct CapabilityLedger {
         return nil
     }
 
-    private mutating func refuse(_ capability: Capability, _ reason: CapabilityRefusalReason) -> CapabilityRefusal {
+    mutating func admitHostDataWait(_ access: HostDataAccess, waiting: Int) -> CapabilityRefusal? {
+        guard access.isGranted else { return refuse(.hostData, .notGranted) }
+        guard access.provider != nil else { return refuse(.hostData, .noProvider) }
+        guard waiting < access.limits.maximumConcurrentWaits else { return refuse(.hostData, .tooManyInFlight) }
+        return nil
+    }
+
+    mutating func admitsApproval(_ limits: HostLimits, at now: ContinuousClock.Instant = .now) -> Bool {
+        admittedApprovals.removeAll { now - $0 > .seconds(60) }
+        guard admittedApprovals.count < limits.maximumApprovalsPerMinute else { return false }
+        admittedApprovals.append(now)
+        return true
+    }
+
+    mutating func refuse(_ capability: Capability, _ reason: CapabilityRefusalReason) -> CapabilityRefusal {
         let refusal = CapabilityRefusal(capability: capability, reason: reason)
         refusedCount += 1
         if refusals.count < maximumRecordedCapabilityRefusals {

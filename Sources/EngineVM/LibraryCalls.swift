@@ -82,7 +82,8 @@ extension Machine {
              .networkStart, .networkFinish, .urlErrorDescription, .urlHostEncoded,
              .urlAppendingPathComponent, .urlComponentsURL, .urlComponentsString,
              .urlComponentsHost, .errorFallbackDescription, .refuseErrorText,
-             .locationStart, .locationFinish, .hostDataStart, .hostDataFinish, .hostActionStart, .hostActionFinish:
+             .locationStart, .locationFinish, .hostDataStart, .hostDataFinish, .hostActionStart, .hostActionFinish,
+             .hostCallStart:
             reason = performNetworkOperation(operation, registers)
         case .makeObject, .objectsIdentical, .environmentPush, .environmentPop, .environmentRead:
             reason = performObjectOperation(operation, registers)

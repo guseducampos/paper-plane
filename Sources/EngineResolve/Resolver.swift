@@ -14,13 +14,14 @@ public struct Resolution {
     public let program: ResolvedProgram?
     public let diagnostics: [Diagnostic]
     public var literalURLs: [LiteralURL] = []
+    public var capabilityNames: [LiteralCapabilityName] = []
 }
 
 public func resolve(_ parsed: ParsedSource, system: SystemVersion = .current, platform: TargetPlatform = .current, resourceModules: [String] = []) -> Resolution {
     let resolver = Resolver(parsed: parsed, system: system, platform: platform, resourceModules: resourceModules)
     let program = resolver.run(parsed)
     let diagnostics = resolver.diagnostics.sorted { ($0.file ?? "", $0.line, $0.column) < ($1.file ?? "", $1.line, $1.column) }
-    return Resolution(program: diagnostics.isEmpty ? program : nil, diagnostics: diagnostics, literalURLs: resolver.literalURLs)
+    return Resolution(program: diagnostics.isEmpty ? program : nil, diagnostics: diagnostics, literalURLs: resolver.literalURLs, capabilityNames: resolver.capabilityNames)
 }
 
 final class NominalMembers {
@@ -359,6 +360,7 @@ final class Resolver {
     var codingKeyEnumDeclarations: [(EnumDecl, Int32)] = []
     var usesNetwork = false
     var literalURLs: [LiteralURL] = []
+    var capabilityNames: [LiteralCapabilityName] = []
     var usesJSONTape = false
     var decodeFunctions: [ObjectIdentifier: FunctionDecl] = [:]
     var decodablePlans: [ObjectIdentifier: DecodablePlan] = [:]

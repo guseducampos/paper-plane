@@ -67,6 +67,7 @@ public struct CompiledProgram: Sendable {
     let program: Program
     let map: SourceMap
     var literalURLs: [LiteralURL] = []
+    var capabilityNames: [LiteralCapabilityName] = []
     public internal(set) var packageResources: PackageResourceSet = .none
 
     public func networkWarnings(for policy: NetworkPolicy) -> [NetworkWarning] {
@@ -110,16 +111,11 @@ private enum CompilationInput: Sendable {
 }
 
 private final class CompilationJob: @unchecked Sendable {
-    let input: CompilationInput
-    let system: SystemVersion
-    let platform: TargetPlatform
+    let work: () -> Void
     let finished = DispatchSemaphore(value: 0)
-    var result: (CompileResult, CompileTimings)?
 
-    init(input: CompilationInput, system: SystemVersion, platform: TargetPlatform) {
-        self.input = input
-        self.system = system
-        self.platform = platform
+    init(work: @escaping () -> Void) {
+        self.work = work
     }
 }
 
@@ -134,14 +130,14 @@ private final class CompilationPool: @unchecked Sendable {
     private var workerCount = 0
     private var busyWorkers = 0
 
-    func compile(input: CompilationInput, system: SystemVersion, platform: TargetPlatform) -> (CompileResult, CompileTimings) {
+    func run(_ work: @escaping () -> Void) {
         let current = ObjectIdentifier(Thread.current)
-        let job = CompilationJob(input: input, system: system, platform: platform)
+        let job = CompilationJob(work: work)
         var shouldSpawn = false
         lock.lock()
         if workerThreads.contains(current) {
             lock.unlock()
-            return compileOnCurrentThread(input: input, system: system, platform: platform)
+            return work()
         }
         queue.append(job)
         if busyWorkers + queue.count > workerCount, workerCount < maximumWorkers {
@@ -154,7 +150,6 @@ private final class CompilationPool: @unchecked Sendable {
             spawnWorker()
         }
         job.finished.wait()
-        return job.result ?? (.rejected([]), CompileTimings(parse: .zero, resolve: .zero, emit: .zero, cpuTime: .zero))
     }
 
     private func spawnWorker() {
@@ -177,9 +172,7 @@ private final class CompilationPool: @unchecked Sendable {
             let job = queue.removeFirst()
             busyWorkers += 1
             lock.unlock()
-            autoreleasepool {
-                job.result = compileOnCurrentThread(input: job.input, system: job.system, platform: job.platform)
-            }
+            autoreleasepool { job.work() }
             lock.lock()
             busyWorkers -= 1
             lock.unlock()
@@ -188,22 +181,39 @@ private final class CompilationPool: @unchecked Sendable {
     }
 }
 
-public func compileProgram(source: String, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> CompileResult {
-    compileProgramTimed(source: source, system: system, platform: platform).result
+func onCompilationStack<Value>(_ work: @escaping () -> Value) -> Value? {
+    var value: Value?
+    CompilationPool.shared.run { value = work() }
+    return value
 }
 
-public func compileProgram(files: [SourceFile], resources: PackageResourceSet = .none, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> CompileResult {
-    compileProgramTimed(files: files, resources: resources, system: system, platform: platform).result
+private func compileOnPool(_ input: CompilationInput, system: SystemVersion, platform: TargetPlatform) -> (CompileResult, CompileTimings) {
+    onCompilationStack { compileOnCurrentThread(input: input, system: system, platform: platform) }
+        ?? (.rejected([]), CompileTimings(parse: .zero, resolve: .zero, emit: .zero, cpuTime: .zero))
 }
 
-public func compileProgramTimed(source: String, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings) {
+public func compileProgram(source: String, system: SystemVersion? = nil, platform: TargetPlatform = .current, manifest: HostManifest? = nil) -> CompileResult {
+    compileProgramTimed(source: source, system: system, platform: platform, manifest: manifest).result
+}
+
+public func compileProgram(files: [SourceFile], resources: PackageResourceSet = .none, system: SystemVersion? = nil, platform: TargetPlatform = .current, manifest: HostManifest? = nil) -> CompileResult {
+    compileProgramTimed(files: files, resources: resources, system: system, platform: platform, manifest: manifest).result
+}
+
+public func compileProgramTimed(source: String, system: SystemVersion? = nil, platform: TargetPlatform = .current, manifest: HostManifest? = nil) -> (result: CompileResult, timings: CompileTimings) {
     let target = targetVersion(system, platform: platform)
-    return CompilationPool.shared.compile(input: .single(source), system: target, platform: platform)
+    return enforcing(manifest, on: compileOnPool(.single(source), system: target, platform: platform))
 }
 
-public func compileProgramTimed(files: [SourceFile], resources: PackageResourceSet = .none, system: SystemVersion? = nil, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings) {
+public func compileProgramTimed(files: [SourceFile], resources: PackageResourceSet = .none, system: SystemVersion? = nil, platform: TargetPlatform = .current, manifest: HostManifest? = nil) -> (result: CompileResult, timings: CompileTimings) {
     let target = targetVersion(system, platform: platform)
-    return CompilationPool.shared.compile(input: .multiple(files, resources), system: target, platform: platform)
+    return enforcing(manifest, on: compileOnPool(.multiple(files, resources), system: target, platform: platform))
+}
+
+private func enforcing(_ manifest: HostManifest?, on compilation: (result: CompileResult, timings: CompileTimings)) -> (result: CompileResult, timings: CompileTimings) {
+    guard let manifest, case .compiled(let program) = compilation.result else { return compilation }
+    let diagnostics = manifest.diagnostics(for: program.capabilityNames, map: program.map)
+    return diagnostics.isEmpty ? compilation : (.rejected(diagnostics), compilation.timings)
 }
 
 private func targetVersion(_ requested: SystemVersion?, platform: TargetPlatform) -> SystemVersion {
@@ -255,7 +265,7 @@ private func compileStages(input: CompilationInput, system: SystemVersion, platf
     let compilation = compile(resolved, map: parsed.map)
     let measured = StageTimings(parse: parsedAt - start, resolve: resolvedAt - parsedAt, emit: ContinuousClock.now - resolvedAt)
     guard let program = compilation.program else { return (.rejected(compilation.diagnostics), measured) }
-    return (.compiled(CompiledProgram(program: program, map: parsed.map, literalURLs: resolution.literalURLs, packageResources: resources)), measured)
+    return (.compiled(CompiledProgram(program: program, map: parsed.map, literalURLs: resolution.literalURLs, capabilityNames: resolution.capabilityNames, packageResources: resources)), measured)
 }
 
 public func runProgram(
@@ -300,6 +310,7 @@ public func execute(
     var scheduler = VirtualScheduler()
     var ledger = NetworkLedger()
     var capabilityLedger = CapabilityLedger()
+    var seenHostData = SeenHostData()
     func finished(_ outcome: RunOutcome) -> RunResult {
         RunResult(
             output: machine.takeOutput(), outcome: outcome, networkRefusals: ledger.refusals, refusedRequestCount: ledger.refusedCount,
@@ -342,12 +353,13 @@ public func execute(
                 scheduler.enqueue(task)
             } else if let hostDataRequest {
                 if !machine.isTaskCancelled(task) {
-                    machine.answerHostDataRequestAtOnce(hostDataRequest.id, with: answerHostDataAndWait(hostDataRequest, access: capabilities.hostData, ledger: &capabilityLedger))
+                    machine.answerHostDataRequestAtOnce(hostDataRequest.id, with: answerHostDataAndWait(hostDataRequest, access: capabilities.hostData, manifest: capabilities.manifest, seen: &seenHostData, ledger: &capabilityLedger))
                 }
                 scheduler.enqueue(task)
             } else if let hostActionRequest {
                 if !machine.isTaskCancelled(task) {
-                    machine.answerHostActionRequestAtOnce(hostActionRequest.id, with: answerHostActionAndWait(hostActionRequest, access: capabilities.host, ledger: &capabilityLedger))
+                    let answer = answerHostActionAndWait(hostActionRequest, access: capabilities.host, manifest: capabilities.manifest, ledger: &capabilityLedger)
+                    machine.deliver(answer, to: hostActionRequest.id, of: hostActionRequest.kind, atOnce: true)
                 }
                 scheduler.enqueue(task)
             } else if machine.isTaskCancelled(task), machine.beginTask(task, allowingSteps: machine.remainingSteps) {
@@ -504,6 +516,8 @@ public final class ProgramSession {
     var locationFlights: [Int: LocationFlight] = [:]
     var hostDataFlights: [Int: HostDataFlight] = [:]
     var hostActionFlights: [Int: HostActionFlight] = [:]
+    var seenHostData = SeenHostData()
+    var lastHostDataUpdateStart: Duration?
     private var imageLoadsInFlight = 0
     private var imageSlotWaiters: [ImageSlotWaiter] = []
     lazy var decodedImageBudget = DecodedImageBudget(limit: networkAccess.policy.limits.maximumDecodedImageBytes)

@@ -188,7 +188,7 @@ func askProvider(_ provider: any LocationProvider) async -> LocationResult {
 func refusedLocation(_ refusal: CapabilityRefusal) -> LocationResult {
     switch refusal.reason {
     case .notGranted, .noProvider: .failure(.denied)
-    case .tooManyRequests, .tooManyInFlight, .providerTimedOut, .payloadTooLarge: .failure(.unavailable)
+    case .tooManyRequests, .tooManyInFlight, .providerTimedOut, .payloadTooLarge, .replyTooLarge, .undeclared, .contractViolation, .declined: .failure(.unavailable)
     }
 }
 

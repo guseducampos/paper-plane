@@ -394,6 +394,7 @@ extension Resolver {
         }
         if let expressionPattern = syntax.as(ExpressionPatternSyntax.self), let base = errorTypeBase(of: expressionPattern.expression) {
             let typeName = base.as(DeclReferenceExprSyntax.self)?.baseName.text
+            if try capabilityErrorNamespace(of: base) != nil { try rejectAmbiguousHostType(text(of: base), at: at) }
             guard let type = try typeName.flatMap({ nominalType(named: $0) ?? foundationJSONType(named: $0) }) ?? typeReference(base),
                   let index = errorCaseIndex(of: type) else {
                 throw failure(.typeMismatch, at: at, item: "catch pattern \(text(of: syntax)) on a type that does not conform to Error")

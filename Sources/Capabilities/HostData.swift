@@ -22,4 +22,9 @@ public enum HostData {
     public static func text(_ key: String) async throws -> String {
         try await HostDataFixture.text(key)
     }
+
+    @MainActor
+    public static func next(_ key: String) async throws -> Data {
+        try await HostDataFixture.next(key)
+    }
 }

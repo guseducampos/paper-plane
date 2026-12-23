@@ -40,6 +40,8 @@ For `check`, `run`, `render` and `bench`, repeat these options as needed. Each m
 
 `--location 37.33,-122.01` or `PAPER_PLANE_LOCATION` supplies a fixed location to `run`, live rendering, `steps` and `show`. You can append accuracy in meters and a timestamp in seconds since 1970. Use `denied`, `unavailable` or `pending` to exercise failures. The CLI never prompts for your location.
 
+`PAPER_PLANE_HOST_ACCESS` answers `HostData` and `Host` from fixed values. It takes an entry of [host-fixtures.json](../../Conformance/host-fixtures.json), such as `{"host": "{\"book\": \"{}\"}"}`, and approves every call.
+
 ## Import a design system
 
 Use a trusted, self-contained SwiftPM package. The importer runs `swift package dump-package`, which evaluates the manifest in SwiftPM's sandbox. The interpreter checks the library source against its [supported subset](../../Docs/SupportedSwift.md).
