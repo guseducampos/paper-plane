@@ -9,7 +9,8 @@ It depends only on [Engine](../Engine/Engine.md). It has no networking and knows
 ```mermaid
 flowchart LR
     question["user message"] --> conversation["AgentConversation"]
-    manifest["HostManifest"] --> guide["AgentInstructions"]
+    skill["render-cards skill"] --> guide["AgentInstructions"]
+    manifest["HostManifest"] --> guide
     guide --> conversation
     conversation -->|"AgentRequest"| model["AgentModel<br/>written by the host"]
     model -->|"text chunks"| parser["CardReplyParser"]
@@ -83,6 +84,24 @@ flowchart LR
 
 The [booking demo](../PaperPlaneShowcase/BookingAgentDemo.swift) does all of this with `ScriptedAgentModel`, which replays fixed replies for demos and tests.
 
+## The skill
+
+What a model needs to know is one file, the [render-cards skill](Skill/render-cards/SKILL.md): when to use a card, how to write it, how to use JSON data and actions, and how to read what the user did. It is compiled into this library, so the built-in copy always matches the interpreter in your app. It is for chats that have Paper Plane built in and has nothing to install or run.
+
+The file is the same for every app. **What the app provides**, with the types and calls from your manifest, is added at the end. Choose how your agent gets it:
+
+| Your agent | What to do |
+|---|---|
+| Uses `AgentConversation` with a plain model | Nothing. `AgentInstructions` already holds the skill, without its header. |
+| Loads skills from a folder | `try AgentSkill(manifest: manifest).write(toSkillsFolder: folder)` writes `render-cards/SKILL.md`. Write it at every launch, so it follows changes to the manifest and to Paper Plane. |
+| Runs on a server or in another language | Generate the file with [`paperplane skill --manifest app.json`](../PaperPlaneCLI/PaperPlaneCLI.md#print-the-skill) and deploy it with your agent. Generate it again when the manifest or your Paper Plane version changes. |
+
+An agent that loads skills still answers through an `AgentModel` in your app, so the card streams, is repaired and reports back in the same way. In that adapter:
+
+- **Leave out `request.instructions`**, because the agent has the skill. `AgentOptions.guidance` is part of those instructions, so give your own rules to the agent another way.
+- **Send all of `request.messages`** when the agent accepts a history. It then sees what `AgentConversation` remembers, without failed cards.
+- **If the agent keeps its own history**, send only the text of the last message. Repair requests and the `<card-data>` block arrive in that text. When an answer throws, is stopped or reports `.cardFailed`, take the agent's history back to before the question. Otherwise it still counts on a card the user never got, or acts twice on activity that is sent again.
+
 ## Rules
 
 - **Approval.** An action needs the user's approval unless its manifest entry says `"requiresApproval": false`. The default `approve` closure refuses. Show the call's name and input outside the card, where the program cannot draw over it. Keep Approve disabled for a moment when the request changes, because a program can withdraw one call and make another under the pointer. The engine passes the same JSON to `approve` and to the tool. See [host calls](../Engine/Engine.md#host-calls).
@@ -93,14 +112,16 @@ The [booking demo](../PaperPlaneShowcase/BookingAgentDemo.swift) does all of thi
 - **One answer at a time.** A second `send` throws `answerInProgress`. Cancelling the consumer cancels the model's stream the next time it asks for an update, and the next `send` waits for it to stop. `stop()` ends the answer at once, whatever the consumer is doing. An answer with neither text nor a card throws `modelHasNoReply`. A failed or cancelled answer leaves `messages` and the activity as they were.
 - **Limits.** A reply stops at `maximumReplyBytes`, 1 MB. `messages` keeps the last `maximumMessages`, 40, and drops the oldest in pairs.
 
-`AgentInstructions` generates a `Codable` struct for each object in the manifest. A property whose JSON name is not a Swift identifier gets a `CodingKeys` entry. A property of any shape, or one that contains its own type without an array, has no Swift type and is named in a comment instead. Tests compile the generated types and calls with the engine and with `swiftc`, and check that the language rules in the instructions match what the engine accepts and refuses.
+The guide to the manifest holds a `Codable` struct for each object in the manifest. A property whose JSON name is not a Swift identifier gets a `CodingKeys` entry. A property of any shape, or one that contains its own type without an array, has no Swift type and is named in a comment instead. Tests compile the generated types and calls with the engine and with `swiftc`, and check that the language rules in the skill match what the engine accepts and refuses. They also run its JSON example and compare what it reports with the example in the skill.
 
 ## Files
 
 - `AgentModel.swift`: `AgentModel`, `AgentMessage`, `AgentRequest` and `ScriptedAgentModel`.
 - `AgentToolbox.swift`: tools, approval, the data feed and the record of what the card did.
 - `AgentConversation.swift`: the turn, streaming compilation, repairs and history.
-- `AgentInstructions.swift`: the instructions and the guide to the manifest's names.
+- [`Skill/render-cards/SKILL.md`](Skill/render-cards/SKILL.md): what every model is told. Edit the rules here.
+- `AgentSkill.swift`: the skill with an app's contract, as text or as a file in a skills folder.
+- `AgentInstructions.swift`: the skill as a system prompt, and the guide to the manifest's names.
 - `ContractTypes.swift`: Swift types from host schemas.
 - `CardReplyParser.swift`: splits streamed Markdown into text and one card.
 - `CardContext.swift`: the `<card-data>` block and the repair request.

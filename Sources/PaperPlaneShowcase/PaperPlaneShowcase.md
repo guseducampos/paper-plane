@@ -39,4 +39,4 @@ flowchart LR
 
 [ShowcaseApp.swift](ShowcaseApp.swift) builds the sidebar and toolbar. [ShowcaseHost.swift](ShowcaseHost.swift) owns the session, model and capability providers. It compiles edits and handles streaming replay. [ShowcaseViews.swift](ShowcaseViews.swift) displays the program and inspector.
 
-For a demo with an `AgentScript`, `ShowcaseHost` starts an [agent conversation](../PaperPlaneAgent/PaperPlaneAgent.md) instead of compiling the source directly. The approval panel is drawn by the app below the program, and the inspector logs each decision. Replace `ScriptedAgentModel` with your own `AgentModel` to connect a real model.
+For a demo with an `AgentScript`, `ShowcaseHost` starts an [agent conversation](../PaperPlaneAgent/PaperPlaneAgent.md) instead of compiling the source directly. The [approval panel](HostApproval.swift) is drawn by the app below the program. It lists the whole input, and Approve works only once the end has been on screen. The inspector logs each decision. Replace `ScriptedAgentModel` with your own `AgentModel` to connect a real model.

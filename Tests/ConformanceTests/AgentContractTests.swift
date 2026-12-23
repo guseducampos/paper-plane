@@ -74,8 +74,44 @@ private func contractProgram(for manifest: HostManifest) -> String {
     #expect(try await NativeCompiler.swiftcAccepts(source: program), "\(program)")
 }
 
-@Test func theInstructionsCardCompilesWithSwiftc() async throws {
-    let text = AgentInstructions(manifest: try HostManifest()).text
-    let card = try #require(text.components(separatedBy: "```swift card\n").last?.components(separatedBy: "\n```").first)
+@Test(arguments: ["```swift card\n", "```swift\n"])
+func theCardsInTheSkillCompileWithSwiftc(opening: String) async throws {
+    let text = AgentSkill(manifest: try HostManifest()).text
+    let card = try #require(text.components(separatedBy: "\n\(opening)").last?.components(separatedBy: "\n```").first)
     #expect(try await NativeCompiler.swiftcAccepts(source: card), "\(card)")
+}
+
+@Test func theCommandLinePrintsTheSkillAndChecksACardAgainstTheManifest() async throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "paperplane-skill-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    func file(_ name: String, _ text: String) throws -> String {
+        let url = folder.appending(path: name)
+        try Data(text.utf8).write(to: url)
+        return url.path
+    }
+    func paperplane(_ arguments: String...) async throws -> ProcessOutput {
+        try await ProcessRunner.run(executable: paperplaneExecutable, arguments: arguments, timeout: 60)
+    }
+    let manifest = try file("app.json", manifestJSON)
+    let printed = try await paperplane("skill", "--manifest", manifest)
+    #expect(printed.exit == .exited(0))
+    #expect(String(decoding: printed.stdout, as: UTF8.self) == AgentSkill(manifest: try HostManifest(json: manifestJSON)).text)
+
+    func card(reading name: String) -> String {
+        "import SwiftUI\nimport Capabilities\nstruct ContentView: View { var body: some View { Text(\"a\").task { _ = try? await HostData.read(\"\(name)\") } } }\n"
+    }
+    let known = try file("Known.swift", card(reading: "trip"))
+    let unknown = try file("Unknown.swift", card(reading: "trips"))
+    let library = try file("Library.swift", "struct Unused { }\n")
+    for included in [[], ["--include", library]] {
+        let accepted = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["check", known, "--manifest", manifest] + included, timeout: 60)
+        #expect(accepted.exit == .exited(0), "\(accepted.stderrText)")
+        let refused = try await ProcessRunner.run(executable: paperplaneExecutable, arguments: ["check", unknown, "--manifest", manifest] + included, timeout: 60)
+        #expect(refused.exit == .exited(1))
+        #expect((refused.stderrText + String(decoding: refused.stdout, as: UTF8.self)).contains("unknownName"))
+    }
+    for mistake in [["skill", manifest], ["skill", "--manifest", folder.path + "/missing.json"], ["run", known, "--manifest", manifest], ["add", "--spm", folder.path, "--manifest", manifest]] {
+        #expect(try await ProcessRunner.run(executable: paperplaneExecutable, arguments: mistake, timeout: 60).exit == .exited(2), "\(mistake)")
+    }
 }

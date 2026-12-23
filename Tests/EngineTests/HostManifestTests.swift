@@ -443,3 +443,21 @@ private struct SlowHost: HostProvider, HostDataProvider {
     #expect(diagnostics.count == 20)
     #expect(diagnostics.allSatisfy { $0.item.count < 300 })
 }
+
+@Test func numbersAreWrittenAsShortAsTheyAreRead() throws {
+    for text in ["4.8", "0.1", "-2.5", "1e-07", "123456.789", "61.97", "1e+30", "1e+300", "5e-324"] {
+        let value = try JSONValue(parsing: text)
+        #expect(try JSONValue(parsing: value.data()) == value)
+    }
+    #expect(try JSONValue(parsing: "[4.8,0.1,-2.5,61.97]").text() == "[4.8,0.1,-2.5,61.97]")
+    #expect(try JSONValue(parsing: "-0.0").double?.sign == .minus)
+}
+
+@Test func aHostReadsExactlyTheNumbersItWasSent() {
+    var value = 0.1
+    for _ in 0..<2_000 {
+        value = (value * 1_103.515_245 + 12.345).truncatingRemainder(dividingBy: 100_000)
+        let object = JSONValue.array([.number(value)]).foundationObject as? [Double]
+        #expect(object == [value])
+    }
+}

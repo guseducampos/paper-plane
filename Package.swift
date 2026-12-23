@@ -68,14 +68,19 @@ let package = Package(
         ),
         .target(name: "EngineSwiftUI", dependencies: ["EngineVM"], exclude: documentation("EngineSwiftUI")),
         .target(name: "PaperPlane", dependencies: ["Engine", "EngineSwiftUI"], exclude: documentation("PaperPlane")),
-        .target(name: "PaperPlaneAgent", dependencies: ["Engine"], exclude: documentation("PaperPlaneAgent")),
+        .target(
+            name: "PaperPlaneAgent",
+            dependencies: ["Engine"],
+            exclude: documentation("PaperPlaneAgent"),
+            resources: [.embedInCode("Skill/render-cards/SKILL.md")]
+        ),
         .target(name: "BindingGenerator", dependencies: syntaxDependencies, exclude: documentation("BindingGenerator")),
         .executableTarget(name: "bindgen", dependencies: ["BindingGenerator"], exclude: documentation("bindgen")),
         .target(name: "ViewSnapshot", exclude: documentation("ViewSnapshot")),
         .target(name: "EngineHarness", dependencies: ["PaperPlane", "Engine", "EngineSwiftUI", "ViewSnapshot"], exclude: documentation("EngineHarness")),
         .executableTarget(
             name: "PaperPlaneCLI",
-            dependencies: ["Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot"],
+            dependencies: ["PaperPlaneAgent", "Engine", "EngineSwiftUI", "EngineHarness", "ViewSnapshot"],
             exclude: documentation("PaperPlaneCLI"),
             linkerSettings: executableLinking
         ),

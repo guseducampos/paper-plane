@@ -51,12 +51,12 @@ func readIncludedFiles(_ inputs: LibraryInputs, packages: [DesignSystemPackage])
     return collected
 }
 
-func compileInput(_ path: String, includes: LibraryInputs, platform: TargetPlatform = .current) -> (result: CompileResult, timings: CompileTimings, lineCount: Int)? {
+func compileInput(_ path: String, includes: LibraryInputs, platform: TargetPlatform = .current, manifest: HostManifest? = nil) -> (result: CompileResult, timings: CompileTimings, lineCount: Int)? {
     guard let entrySource = readSource(path) else { return nil }
     if includes.isEmpty {
         let rawLines = entrySource.split(separator: "\n", omittingEmptySubsequences: false).count
         let lines = entrySource.isEmpty ? 0 : rawLines - (entrySource.hasSuffix("\n") ? 1 : 0)
-        let (result, timings) = compileProgramTimed(source: entrySource, platform: platform)
+        let (result, timings) = compileProgramTimed(source: entrySource, platform: platform, manifest: manifest)
         return (result, timings, lines)
     }
     guard let packages = readPackages(includes.packages), !refuseRepeatedModules(packages: packages, moduleDirectories: includes.modules),
@@ -68,7 +68,7 @@ func compileInput(_ path: String, includes: LibraryInputs, platform: TargetPlatf
         totalLines += file.content.isEmpty ? 0 : rawLines - (file.content.hasSuffix("\n") ? 1 : 0)
     }
     guard let resources = readAllResources(includes, packages: packages) else { return nil }
-    let (result, timings) = compileProgramTimed(files: files, resources: resources, platform: platform)
+    let (result, timings) = compileProgramTimed(files: files, resources: resources, platform: platform, manifest: manifest)
     return (result, timings, totalLines)
 }
 
@@ -121,8 +121,8 @@ func runView(_ compiled: CompiledProgram, path: String) -> Int32 {
     return 1
 }
 
-func check(_ path: String, includes: LibraryInputs = LibraryInputs(), policy: NetworkPolicy, platform: TargetPlatform = .current) -> Int32 {
-    guard let compiledInput = compileInput(path, includes: includes, platform: platform) else { return 2 }
+func check(_ path: String, includes: LibraryInputs = LibraryInputs(), policy: NetworkPolicy, platform: TargetPlatform = .current, manifest: HostManifest? = nil) -> Int32 {
+    guard let compiledInput = compileInput(path, includes: includes, platform: platform, manifest: manifest) else { return 2 }
     switch compiledInput.result {
     case .compiled(let compiled):
         for warning in compiled.networkWarnings(for: policy) {
@@ -414,6 +414,7 @@ var renderSize: CGSize?
 var perfRepeats = 0
 var targetPlatform = TargetPlatform.current
 var benchEngineOnly = false
+var manifestPath: String?
 var arguments: [String] = []
 var remaining = CommandLine.arguments[...]
 while let next = remaining.popFirst() {
@@ -473,6 +474,12 @@ while let next = remaining.popFirst() {
             exit(2)
         }
         targetPlatform = platform
+    } else if next == "--manifest" {
+        guard let path = remaining.popFirst() else {
+            printError("--manifest takes the path of a host manifest")
+            exit(2)
+        }
+        manifestPath = path
     } else if next == "--engine-only" {
         benchEngineOnly = true
     } else {
@@ -503,6 +510,10 @@ if targetPlatform != .current, arguments.count < 2 || arguments[1] != "check" {
     printError("--platform works only with check, because only the platform the engine runs on can run a program")
     exit(2)
 }
+if manifestPath != nil, arguments.count < 2 || !["skill", "check"].contains(arguments[1]) {
+    printError("--manifest belongs to paperplane skill and check")
+    exit(2)
+}
 if arguments.count == 2, arguments[1] == "add" {
     guard let swiftPackagePath else {
         printError("usage: paperplane add --spm <package folder> [--output <folder>]")
@@ -513,6 +524,13 @@ if arguments.count == 2, arguments[1] == "add" {
 if swiftPackagePath != nil || packageOutputPath != nil {
     printError("--spm and --output belong to paperplane add")
     exit(2)
+}
+if arguments.count >= 2, arguments[1] == "skill" {
+    guard arguments.count == 2 else {
+        printError("usage: paperplane skill [--manifest file]")
+        exit(2)
+    }
+    exit(printSkill(manifestPath: manifestPath))
 }
 if arguments.count == 5, arguments[1] == "compare-images", let rows = Int(arguments[4]) {
     exit(compareImages(arguments[2], arguments[3], ignoringTopRows: rows))
@@ -536,7 +554,7 @@ if arguments.count == 4 || (arguments.count == 5 && arguments[4] == "--live"), a
     exit(MainActor.assumeIsolated { render(arguments[2], includes: includedPaths, to: arguments[3], live: arguments.count == 5, size: renderSize) })
 }
 guard arguments.count == 3 else {
-    printError("usage: paperplane add --spm <package folder> [--output <folder>], paperplane run|check|bench <file.swift> [--include path]... [--module directory]... [--package x.paperplane]... [--allow-host host]... [--location lat,lon], paperplane check <file.swift> [--include path]... --platform ios|macos, paperplane render <file.swift> <image.png> [--include path]... [--live] [--size 900x600], paperplane time <file.swift> <steps.json>, paperplane steps <file.swift> <steps.json> <directory>, paperplane perf <file.swift> <steps.json> [--repeat N], paperplane show <file.swift> <seconds>, paperplane chains <count> [length], paperplane footprint <list.txt>, or paperplane compare-images <a.png> <b.png> <ignored top rows>")
+    printError("usage: paperplane add --spm <package folder> [--output <folder>], paperplane run|check|bench <file.swift> [--include path]... [--module directory]... [--package x.paperplane]... [--allow-host host]... [--location lat,lon], paperplane check <file.swift> [--include path]... --platform ios|macos [--manifest file], paperplane skill [--manifest file], paperplane render <file.swift> <image.png> [--include path]... [--live] [--size 900x600], paperplane time <file.swift> <steps.json>, paperplane steps <file.swift> <steps.json> <directory>, paperplane perf <file.swift> <steps.json> [--repeat N], paperplane show <file.swift> <seconds>, paperplane chains <count> [length], paperplane footprint <list.txt>, or paperplane compare-images <a.png> <b.png> <ignored top rows>")
     exit(2)
 }
 
@@ -544,7 +562,12 @@ switch arguments[1] {
 case "run":
     exit(run(arguments[2], includes: includedPaths, policy: policy))
 case "check":
-    exit(check(arguments[2], includes: includedPaths, policy: policy, platform: targetPlatform))
+    var manifest: HostManifest?
+    if manifestPath != nil {
+        guard let declared = readManifest(manifestPath) else { exit(2) }
+        manifest = declared
+    }
+    exit(check(arguments[2], includes: includedPaths, policy: policy, platform: targetPlatform, manifest: manifest))
 case "bench":
     exit(benchmark(arguments[2], includes: includedPaths, engineOnly: benchEngineOnly))
 case "footprint":

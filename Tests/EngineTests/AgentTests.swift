@@ -147,6 +147,46 @@ private func blocks(in guide: String, opening: String) -> [String] {
     #expect(text.contains("Do not import `Capabilities`"))
 }
 
+private let skillFolder = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .appending(path: "Sources/PaperPlaneAgent/Skill/\(AgentSkill.name)")
+
+@Test func theBuiltInSkillIsTheFileInTheRepositoryWithTheAppsContract() throws {
+    let file = try String(contentsOf: skillFolder.appending(path: "SKILL.md"), encoding: .utf8)
+    let skill = AgentSkill(manifest: try HostManifest(json: agentManifestJSON)).text
+    #expect(file.hasPrefix("---\nname: \(AgentSkill.name)\ndescription: "))
+    #expect(skill.hasPrefix(file))
+    #expect(skill.contains("Host.call(\"book_flight\""))
+}
+
+@Test func theInstructionsAreTheSkillWithoutItsHeader() throws {
+    let manifest = try HostManifest(json: agentManifestJSON)
+    let instructions = AgentInstructions(manifest: manifest).text
+    #expect(instructions.hasPrefix("# Answering with a card"))
+    #expect(AgentSkill(manifest: manifest).text.hasSuffix("---\n\n\(instructions)\n"))
+}
+
+@Test func writingTheSkillAgainReplacesItsContract() throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "skills-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try AgentSkill(manifest: HostManifest(json: agentManifestJSON)).write(toSkillsFolder: folder)
+    let bare = AgentSkill(manifest: try HostManifest())
+    let file = try bare.write(toSkillsFolder: folder)
+    #expect(file.path == folder.appending(path: "render-cards/SKILL.md").path)
+    #expect(try String(contentsOf: file, encoding: .utf8) == bare.text)
+}
+
+private let skillExampleManifest = """
+{
+  "types": {"Stay": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}}, "required": ["id", "name"]}},
+  "data": {"stays": {"type": "array", "items": {"$ref": "Stay"}}},
+  "actions": {
+    "quote": {"input": {"$ref": "Stay"}, "output": {"type": "object", "properties": {"total": {"type": "integer"}}, "required": ["total"]}},
+    "choose_stay": {"input": {"$ref": "Stay"}, "requiresApproval": false}
+  }
+}
+"""
+
 @Test func theCardInTheInstructionsCompiles() throws {
     let cards = blocks(in: AgentInstructions(manifest: try HostManifest()).text, opening: "```swift card")
     #expect(cards.count == 1)
@@ -167,12 +207,18 @@ private func view(_ body: String, before: String = "", members: String = "") -> 
     view("Text(\"a\")", before: "class Store: ObservableObject { @Published var a = 1 }"),
     view("Text(\"a\")", before: "class Base { var a = 1 }\nclass Child: Base { }"),
     view("Text(\"a\")", before: "actor Store { }"),
+    view("Text(\"a\")", before: "final class Box<Value> { var value: Value\n init(value: Value) { self.value = value } }"),
+    view("Text(\"a\")", before: "nonisolated func load() async -> Int { 1 }"),
+    view("Text(\"a\").task { await withTaskGroup(of: Int.self) { group in group.addTask { 1 } } }"),
+    view("Map()"),
     view("Text(\"a\").task { DispatchQueue.main.async { } }"),
     view("Text(#\"a\"#)"),
     view("Text(\"a\").task(id: 1.5) { }"),
     view("ShareLink(item: \"a\")"),
     view("SecureField(\"a\", text: .constant(\"\"))"),
     view("Text(\"a\").sensoryFeedback(.success, trigger: 1)"),
+    view("Text(1_000.formatted(.byteCount(style: .file)))"),
+    view("LabeledContent(\"a\", value: \"\\(1.5, specifier: \"%.2f\")\")"),
     view("Text(\"a\")", before: "func load() async throws -> Int { try await Task.sleep(for: .seconds(1)); return 1 }"),
 ])
 func whatTheInstructionsForbidIsRefused(source: String) {
@@ -183,7 +229,7 @@ func whatTheInstructionsForbidIsRefused(source: String) {
 }
 
 @Test func whatTheInstructionsRecommendCompiles() throws {
-    let source = view("Button(text) { work = Task { text = (try? await load()) ?? \"failed\" } }.task(id: 1) { _ = Data(); _ = Date.now }", before: """
+    let source = view("Button(text) { work = Task { text = (try? await load()) ?? \"failed\" } }.task(id: 1) { _ = Data(); _ = Date.now; _ = pow(2.0, 3.0) + sqrt(2.0); text = 1.5.formatted(.currency(code: \"USD\").precision(.fractionLength(2))) + 0.5.formatted(.percent) }", before: """
     import Charts
     @Observable final class Store { var a = 1 }
     @MainActor func load() async throws -> String { try await Task.sleep(for: .seconds(1)); return "a" }
@@ -192,6 +238,17 @@ func whatTheInstructionsForbidIsRefused(source: String) {
         Issue.record("\(compileProgram(source: source))")
         return
     }
+    let bars = view("Chart([1, 2], id: \\.self) { item in BarMark(x: .value(\"Amount\", item), y: .value(\"Name\", \"Row \\(item)\"), height: .fixed(14)) }.frame(height: 88)", before: "import Charts")
+    for platform in [TargetPlatform.macOS, .iOS] {
+        guard case .compiled = compileProgram(source: bars, platform: platform) else {
+            Issue.record("\(compileProgram(source: bars, platform: platform))")
+            continue
+        }
+    }
+}
+
+private func skillExample() throws -> String {
+    try #require(blocks(in: skillGuide, opening: "```swift").first)
 }
 
 private struct Received {
@@ -545,6 +602,32 @@ private actor Decisions {
 extension OneAtATimeOnTheMainActor {
     @MainActor
     @Suite struct AgentCards {
+        @Test func theJSONExampleOfTheSkillDoesWhatTheSkillSays() async throws {
+            let stays = JSONValue.array([.object(["id": .string("alfama"), "name": .string("Alfama Loft")])])
+            let toolbox = try AgentToolbox(
+                manifest: try HostManifest(json: skillExampleManifest),
+                data: HostDataFeed(strings: ["stays": stays.text()]),
+                tools: ["quote": { _ in .object(["total": .integer(458)]) }],
+                approve: { _ in true }
+            )
+            let model = ScriptedAgentModel(replies: ["Pick one:\n" + fenced(try skillExample() + "\n"), "Booked."])
+            let conversation = AgentConversation(model: model, toolbox: toolbox)
+            let card = try #require(try await received(conversation.send("where can I stay?")).cards.last)
+            let program = HostedProgram(card.program, toolbox.capabilities())
+            await program.startTasks()
+            await program.settle { program.texts.contains("Pick a stay") }
+            await program.tap(0)
+            await program.settle { program.texts.contains("Price for Alfama Loft") }
+            await program.tap(1)
+            await program.settle { program.texts.contains("You chose Alfama Loft.") }
+            _ = try await received(conversation.send("that one", card: CardReport(state: program.session.stateSnapshot())))
+            let question = try #require(model.requests.last?.messages.last?.text)
+            let context = try JSONValue(parsing: question.components(separatedBy: "\n")[1])
+            let described = try JSONValue(parsing: try #require(blocks(in: skillGuide, opening: "```json").first))
+            #expect(context == described)
+            #expect(await program.session.closeAfterTheBatch() == LeakReport(liveObjects: 0, liveBytes: 0))
+        }
+
         @Test func aCardFromTheModelRunsAToolAndReportsBack() async throws {
             let decisions = Decisions()
             let toolbox = try AgentToolbox(

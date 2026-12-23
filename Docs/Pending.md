@@ -56,7 +56,7 @@ Runtime exclusivity checks have been removed from the VM dispatch loop. Left for
 
 ## Agent loop
 
-- `PaperPlaneAgent` has been exercised only with scripted replies. Measure how often a real model's first card compiles, and which instructions to change, before tuning the guide or the number of repairs.
+- `PaperPlaneAgent` has been exercised only with scripted replies. Given only the skill, two models each wrote one card outside the loop, and both compiled at the first attempt. Measure how often a real model's first card compiles, and which instructions to change, before tuning the guide or the number of repairs.
 - A card that compiles and then traps is not repaired by itself. The failure reaches the model with the user's next message.
 - `HostFailure` says only `denied` or `unavailable`. A program cannot show the host's reason, because provider errors never reach it.
 - An action returns one reply. There is no progress or partial result; a host can publish progress as data and let the card follow it with `HostData.next`.

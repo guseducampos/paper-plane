@@ -150,7 +150,8 @@ public final class ShowcaseHost: ObservableObject {
 
     @Published var agentText = ""
     @Published var agentAnswers: [Int: String] = [:]
-    @Published var pendingApproval: PendingApproval?
+    private let approvals = ApprovalDesk()
+    var pendingApproval: PendingApproval? { approvals.pending }
 
     public private(set) var currentDemo: ShowcaseDemo?
     private(set) var session: ProgramSession?
@@ -544,7 +545,7 @@ public final class ShowcaseHost: ObservableObject {
     private func endConversation() {
         agentTask?.cancel()
         agentTask = nil
-        pendingApproval?.decide(false)
+        approvals.declinePending()
         toolbox = nil
         conversation = nil
         agentText = ""
@@ -594,27 +595,8 @@ public final class ShowcaseHost: ObservableObject {
     }
 
     func askForApproval(of call: HostCall) async -> Bool {
-        let id = UUID()
         let description = toolbox?.manifest.actions[call.name]?.description ?? call.name
-        let isApproved = await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                pendingApproval?.decide(false)
-                guard !Task.isCancelled else {
-                    continuation.resume(returning: false)
-                    return
-                }
-                pendingApproval = PendingApproval(id: id, title: description, call: call) { [weak self] decision in
-                    guard self?.pendingApproval?.id == id else { return }
-                    self?.pendingApproval = nil
-                    continuation.resume(returning: decision)
-                }
-            }
-        } onCancel: {
-            Task { @MainActor [weak self] in
-                guard let pending = self?.pendingApproval, pending.id == id else { return }
-                pending.decide(false)
-            }
-        }
+        let isApproved = await approvals.ask(about: call, title: description)
         appendEvent(.call, "\(call.name) \(isApproved ? "approved" : "declined"): \(call.input.text())")
         return isApproved
     }
@@ -628,27 +610,5 @@ public final class ShowcaseHost: ObservableObject {
 
     public var liveTaskCount: Int {
         session?.liveTaskCount ?? 0
-    }
-}
-
-struct PendingApproval: Identifiable {
-    static let readingTime = Duration.milliseconds(600)
-
-    let id: UUID
-    let shownAt = ContinuousClock.now
-    let title: String
-    let call: HostCall
-    let decide: @MainActor (Bool) -> Void
-
-    var canBeApprovedAt: ContinuousClock.Instant { shownAt + Self.readingTime }
-
-    @MainActor
-    func approve(at time: ContinuousClock.Instant = .now) {
-        guard time >= canBeApprovedAt else { return }
-        decide(true)
-    }
-
-    var details: [(name: String, value: String)] {
-        (call.input.object ?? [:]).sorted { $0.key < $1.key }.map { ($0.key, $0.value.string ?? $0.value.text()) }
     }
 }

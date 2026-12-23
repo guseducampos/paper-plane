@@ -4,7 +4,7 @@ Paper Plane compiles supplied Swift source to bytecode inside the host process. 
 
 ## Library boundary
 
-[Engine](../Sources/Engine/Engine.md) runs programs without a UI. [PaperPlane](../Sources/PaperPlane/PaperPlane.md) exports that API and the SwiftUI bridge, and connects a session to a live model. [PaperPlaneAgent](../Sources/PaperPlaneAgent/PaperPlaneAgent.md) connects a language model to `Engine` without depending on a provider or on the bridge. None of them needs an executable, test harness or snapshot target. The [standalone Swift package](../Integration/Standalone/Package.swift) exercises `Engine` and `PaperPlane` from outside the root package. Its [inline card](../Integration/Standalone/Sources/ViewHost/InterpretedCard.swift) demonstrates session ownership and error handling. The showcase is another example host.
+[Engine](../Sources/Engine/Engine.md) runs programs without a UI. [PaperPlane](../Sources/PaperPlane/PaperPlane.md) exports that API and the SwiftUI bridge, and connects a session to a live model. [PaperPlaneAgent](../Sources/PaperPlaneAgent/PaperPlaneAgent.md) connects a language model to `Engine` without depending on a provider or on the bridge, and carries the [skill](../Sources/PaperPlaneAgent/PaperPlaneAgent.md#the-skill) that teaches the model to write cards. None of them needs an executable, test harness or snapshot target. The [standalone Swift package](../Integration/Standalone/Package.swift) exercises `Engine` and `PaperPlane` from outside the root package. Its [inline card](../Integration/Standalone/Sources/ViewHost/InterpretedCard.swift) demonstrates session ownership and error handling. The showcase is another example host.
 
 ## Pipeline
 
@@ -34,8 +34,9 @@ flowchart TD
     paperplane --> bridge["EngineSwiftUI"]
     paperplane --> snapshot["ViewSnapshot"]
     paperplane --> harness["EngineHarness"]
+    paperplane --> agent["PaperPlaneAgent"]
     showcase["PaperPlaneShowcase"] --> library["PaperPlane"]
-    showcase --> agent["PaperPlaneAgent"]
+    showcase --> agent
     agent --> engine
     host["PaperPlaneHost"] --> library
     host --> driver["IOSDriver"]

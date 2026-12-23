@@ -100,7 +100,7 @@ public indirect enum JSONValue: Sendable, Equatable {
     public func data(pretty: Bool = false) -> Data {
         var options: JSONSerialization.WritingOptions = [.fragmentsAllowed, .sortedKeys, .withoutEscapingSlashes]
         if pretty { options.insert(.prettyPrinted) }
-        return (try? JSONSerialization.data(withJSONObject: foundationObject, options: options)) ?? Data("null".utf8)
+        return (try? JSONSerialization.data(withJSONObject: foundationObject(number: shortestNumber), options: options)) ?? Data("null".utf8)
     }
 
     public func text(pretty: Bool = false) -> String {
@@ -108,14 +108,18 @@ public indirect enum JSONValue: Sendable, Equatable {
     }
 
     public var foundationObject: Any {
+        foundationObject { NSNumber(value: $0) }
+    }
+
+    private func foundationObject(number: (Double) -> NSNumber) -> Any {
         switch self {
         case .null: NSNull()
         case .bool(let value): value
         case .integer(let value): value
-        case .number(let value): value.isFinite ? value : NSNull()
+        case .number(let value): value.isFinite ? number(value) : NSNull()
         case .string(let value): value
-        case .array(let elements): elements.map(\.foundationObject)
-        case .object(let members): members.mapValues(\.foundationObject)
+        case .array(let elements): elements.map { $0.foundationObject(number: number) }
+        case .object(let members): members.mapValues { $0.foundationObject(number: number) }
         }
     }
 
@@ -124,6 +128,11 @@ public indirect enum JSONValue: Sendable, Equatable {
         if !CFNumberIsFloatType(number), let exact = Int(exactly: number) { return .integer(exact) }
         return .number(number.doubleValue)
     }
+}
+
+private func shortestNumber(_ value: Double) -> NSNumber {
+    guard (1e-15...1e20).contains(abs(value)) else { return NSNumber(value: value) }
+    return NSDecimalNumber(string: value.description)
 }
 
 private func isNestedWithinLimit(_ data: Data) -> Bool {

@@ -4452,7 +4452,7 @@ private let engineTargets = [
     "PaperPlane", "Engine", "EngineSwiftUI", "EngineVM", "EngineResolve", "EngineCompile", "EngineBytecode", "EngineIR", "EngineParse", "EngineDiagnostics",
 ]
 
-private let foundationTypesWithTheNSPrefix: Set<String> = ["NSString", "NSNumber", "NSAttributedString", "NSObject", "NSNull", "NSLock", "NSError", "NSLocalizedDescriptionKey", "NSCocoaErrorDomain", "NSURLAuthenticationMethodServerTrust", "NSURLAuthenticationMethodHTTPBasic", "NSURLAuthenticationMethodHTTPDigest", "NSURLAuthenticationMethodDefault"]
+private let foundationTypesWithTheNSPrefix: Set<String> = ["NSString", "NSNumber", "NSDecimalNumber", "NSAttributedString", "NSObject", "NSNull", "NSLock", "NSError", "NSLocalizedDescriptionKey", "NSCocoaErrorDomain", "NSURLAuthenticationMethodServerTrust", "NSURLAuthenticationMethodHTTPBasic", "NSURLAuthenticationMethodHTTPDigest", "NSURLAuthenticationMethodDefault"]
 
 private func codeOutsideStringLiterals(_ line: Substring) -> String {
     line.replacingOccurrences(of: #""(?:[^"\\]|\\.)*""#, with: "\"\"", options: .regularExpression)

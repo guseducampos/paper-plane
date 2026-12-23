@@ -102,7 +102,7 @@ Results vary by workload — for example, React reaches the first frame ahead of
 - **Native Swift & SwiftUI** — `@State`, `@Binding`, `@Observable`, `@Environment`, `@ViewBuilder`, generics, protocols, `ViewModifier`, `async`/`await`, `.task`, timers, Swift Charts, `Canvas`, gestures, `MetalShaderView`, and on-demand lazy rows. See [Supported Swift and limitations](Docs/SupportedSwift.md).
 - **Streaming compilation** — `StreamingCompiler` parses and compiles completed top-level declarations as source arrives so hosts can render progressive previews while an agent streams code. See [Stream source](Sources/Engine/Engine.md#stream-source).
 - **Typed tools for agents** — describe your app's data and actions in one JSON manifest. Generated cards call them with `Host.call`, get JSON back, and follow live values with `HostData.next`. The engine checks names while compiling and JSON in both directions, and asks your app before an action runs unless you say otherwise. See [Host manifest](Sources/Engine/Engine.md#host-manifest).
-- **Agent loop** — `PaperPlaneAgent` works with any model that streams text. It writes the instructions from your manifest, streams the reply into a live card, sends compile errors back for repair, and reports the card's state and results on the next turn. See [PaperPlaneAgent](Sources/PaperPlaneAgent/PaperPlaneAgent.md).
+- **Agent loop** — `PaperPlaneAgent` works with any model that streams text. It teaches the model with a built-in skill and your manifest, streams the reply into a live card, sends compile errors back for repair, and reports the card's state and results on the next turn. See [PaperPlaneAgent](Sources/PaperPlaneAgent/PaperPlaneAgent.md).
 - **Sandboxed by default** — programs start with no network, location, or host bridge access. Hosts explicitly grant allowlisted `NetworkPolicy` domains and capability providers (`Location`, `HostData`, `Host`). Execution enforces step, stack, memory, task, timer, and presentation budgets. When untrusted UI shares a window with host controls, pass `chrome: .contained` on iOS and clip with `cardSizing: .inlineCard`. See [host safeguards](SECURITY.md#embedding-untrusted-views).
 - **Design-system packages (`.paperplane`)** — import self-contained SwiftPM component libraries and their processed assets (`.xcstrings`, `.lproj`, color sets, image sets) via `bundle: .module`. See [Import a design system](Sources/PaperPlaneCLI/PaperPlaneCLI.md#import-a-design-system).
 - **Differential conformance testing** — selected programs are compared against `swiftc` builds on macOS and iOS for output, rendered pixels, and interactive flows. Known compatibility gaps and approved differences are tracked in [Supported Swift and limitations](Docs/SupportedSwift.md#compatibility-with-swift).
@@ -223,6 +223,18 @@ sequenceDiagram
 ```
 
 Follow the [PaperPlaneAgent guide](Sources/PaperPlaneAgent/PaperPlaneAgent.md#connect-a-model) to write the adapter, or select **Booking Agent** in the [demo host](Sources/PaperPlaneShowcase/PaperPlaneShowcase.md) to see it run offline. So far it has been tested with scripted replies, not with a live model.
+
+### Teach your agent with the built-in skill
+
+Everything a model needs to know to answer with cards is in one [skill](Sources/PaperPlaneAgent/Skill/render-cards/SKILL.md) that ships inside `PaperPlaneAgent`. It covers when to show a card, how to write it, and how JSON goes in and comes back. Any chat app with Paper Plane built in can hand it to its agent, with the types and calls from its own manifest added.
+
+`AgentConversation` uses it automatically. If your agent loads skills from a folder, write it there:
+
+```swift
+try AgentSkill(manifest: toolbox.manifest).write(toSkillsFolder: skillsFolder)
+```
+
+See [The skill](Sources/PaperPlaneAgent/PaperPlaneAgent.md#the-skill) for agents that run on a server.
 
 ### Embed a view or try the standalone examples
 

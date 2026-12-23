@@ -298,5 +298,25 @@ extension OneAtATimeOnTheMainActor {
             #expect(await answer.value)
             panel.finish()
         }
+
+        @Test func inputThatDoesNotFitMustBeScrolledToTheEndBeforeApprove() async throws {
+            let host = ShowcaseHost()
+            let long = JSONValue.object(["a": .string(String(repeating: "long text ", count: 200)), "price": .integer(900)])
+            let answer = Task { await host.askForApproval(of: HostCall(name: "pay", payload: long.data())) }
+            while host.pendingApproval == nil { await Task.yield() }
+            let approval = try #require(host.pendingApproval)
+            let panel = LiveSnapshot(ApprovalPanel(approval: approval), locate: { _, _ in nil })
+            try await Task.sleep(until: approval.canBeApprovedAt + .milliseconds(200), clock: .continuous)
+            _ = panel.frame(of: ControlKey(kind: .action, number: -1))
+            panel.click(at: CGPoint(x: panel.contentBounds.maxX - 50, y: panel.contentBounds.maxY - 28))
+            #expect(host.pendingApproval?.id == approval.id)
+            _ = await panel.measure(.scroll(to: 100_000))
+            _ = panel.frame(of: ControlKey(kind: .action, number: -1))
+            panel.click(at: CGPoint(x: panel.contentBounds.maxX - 50, y: panel.contentBounds.maxY - 28))
+            #expect(host.pendingApproval == nil)
+            approval.decide(false)
+            #expect(await answer.value)
+            panel.finish()
+        }
     }
 }

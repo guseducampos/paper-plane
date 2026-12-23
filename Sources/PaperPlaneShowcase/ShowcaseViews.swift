@@ -398,42 +398,6 @@ struct ShowcaseDetailStage: View {
     }
 }
 
-struct ApprovalPanel: View {
-    let approval: PendingApproval
-    @State private var canApprove = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Allow this action?", systemImage: "hand.raised.fill")
-                .font(.headline)
-            Text(approval.title)
-                .font(.subheadline)
-            ForEach(approval.details, id: \.name) { detail in
-                LabeledContent(detail.name, value: detail.value)
-                    .font(.callout)
-                    .lineLimit(3)
-            }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { approval.decide(false) }
-                    .buttonStyle(.bordered)
-                Button("Approve") { approval.approve() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!canApprove)
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: 420)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(.secondary.opacity(0.25), lineWidth: 1))
-        .shadow(color: .black.opacity(0.15), radius: 16, y: 6)
-        .task {
-            try? await Task.sleep(until: approval.canBeApprovedAt, clock: .continuous)
-            canApprove = true
-        }
-    }
-}
-
 enum InspectorTab: String, CaseIterable, Identifiable {
     case source = "Source"
     case bridge = "Host Bridge"

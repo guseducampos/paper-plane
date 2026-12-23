@@ -1,4 +1,5 @@
 import AppKit
+import Engine
 import Foundation
 import EngineVM
 import PaperPlane
@@ -142,4 +143,16 @@ extension OneAtATimeOnTheMainActor {
             #expect(stage.host.session == nil)
         }
     }
+}
+
+@Test func anApprovalShowsInputThatIsNotAnObject() {
+    let approval = PendingApproval(id: UUID(), title: "Pays", call: HostCall(name: "pay", payload: Data("[1, 2]".utf8))) { _ in }
+    #expect(approval.details.map(\.name) == ["input"])
+    #expect(approval.details.map(\.value) == ["[1,2]"])
+}
+
+@Test func anApprovalShowsLineBreaksInsteadOfHidingWhatFollows() {
+    let call = HostCall(name: "send", payload: Data(#"{"note": "\n\n\n\nand pay 900", "to": "Ada"}"#.utf8))
+    let approval = PendingApproval(id: UUID(), title: "Sends", call: call) { _ in }
+    #expect(approval.details.map(\.value) == [#""\n\n\n\nand pay 900""#, "Ada"])
 }
