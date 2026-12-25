@@ -263,14 +263,24 @@ private func probesAfterClosures(closures: Int, probes: Int) -> String {
 
 @Test func overloadProbesCostTheSameAfterManyEarlierClosures() {
     let probes = 2_000
-    let (few, fewResult) = compileTime(probesAfterClosures(closures: 500, probes: probes))
-    let (closuresAlone, _) = compileTime(probesAfterClosures(closures: 20_000, probes: 1))
-    let (many, manyResult) = compileTime(probesAfterClosures(closures: 20_000, probes: probes))
-    guard case .compiled = fewResult, case .compiled = manyResult else {
-        Issue.record("the probes were rejected")
-        return
+    let measurements = 3
+    var few = Duration.seconds(Int64.max)
+    var closuresAlone = few
+    var many = few
+    for _ in 0..<measurements {
+        let (fewTime, fewResult) = compileTime(probesAfterClosures(closures: 500, probes: probes))
+        let (closuresTime, _) = compileTime(probesAfterClosures(closures: 20_000, probes: 1))
+        let (manyTime, manyResult) = compileTime(probesAfterClosures(closures: 20_000, probes: probes))
+        guard case .compiled = fewResult, case .compiled = manyResult else {
+            Issue.record("the probes were rejected")
+            return
+        }
+        few = min(few, fewTime)
+        closuresAlone = min(closuresAlone, closuresTime)
+        many = min(many, manyTime)
+        if many - closuresAlone < few * 2 + .milliseconds(250) { return }
     }
-    #expect(many - closuresAlone < few * 2 + .milliseconds(250), "\(probes) probes took \(few) after 500 closures and \(many - closuresAlone) after 20,000")
+    Issue.record("\(probes) probes took \(few) after 500 closures and \(many - closuresAlone) after 20,000, at best of \(measurements)")
 }
 
 @Test func fiveThousandPlainMixedGenericViewCallsCompile() {

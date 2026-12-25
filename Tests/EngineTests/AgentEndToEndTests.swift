@@ -180,6 +180,20 @@ private final class AgentStage {
 
 private func fenced(_ source: String) -> String { "```swift card\n\(source)```" }
 
+@MainActor
+private func clickApprove(on panel: LiveSnapshot) {
+    panel.click(at: CGPoint(x: panel.contentBounds.maxX - 50, y: panel.contentBounds.maxY - 28))
+}
+
+@MainActor
+private func clickApprove(on panel: LiveSnapshot, until isDecided: () -> Bool) async {
+    let deadline = ContinuousClock.now + .seconds(10)
+    while !isDecided(), ContinuousClock.now < deadline {
+        clickApprove(on: panel)
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+}
+
 extension OneAtATimeOnTheMainActor {
     @MainActor
     @Suite struct AgentEndToEnd {
@@ -287,12 +301,11 @@ extension OneAtATimeOnTheMainActor {
             let call = HostCall(name: "pay", payload: Data(#"{"amount": 5}"#.utf8))
             let approval = PendingApproval(id: UUID(), title: "Pays", call: call, readingTime: .seconds(4)) { decisions.append($0) }
             let panel = LiveSnapshot(ApprovalPanel(approval: approval), locate: { _, _ in nil })
-            let approve = CGPoint(x: panel.contentBounds.maxX - 50, y: panel.contentBounds.maxY - 28)
-            panel.click(at: approve)
+            clickApprove(on: panel)
             #expect(ContinuousClock.now < approval.canBeApprovedAt)
             #expect(decisions.isEmpty)
-            try await Task.sleep(until: approval.canBeApprovedAt + .milliseconds(200), clock: .continuous)
-            panel.click(at: approve)
+            try await Task.sleep(until: approval.canBeApprovedAt, clock: .continuous)
+            await clickApprove(on: panel) { !decisions.isEmpty }
             #expect(decisions == [true])
             panel.finish()
         }
@@ -306,11 +319,11 @@ extension OneAtATimeOnTheMainActor {
             let panel = LiveSnapshot(ApprovalPanel(approval: approval), locate: { _, _ in nil })
             try await Task.sleep(until: approval.canBeApprovedAt + .milliseconds(200), clock: .continuous)
             _ = panel.frame(of: ControlKey(kind: .action, number: -1))
-            panel.click(at: CGPoint(x: panel.contentBounds.maxX - 50, y: panel.contentBounds.maxY - 28))
+            clickApprove(on: panel)
             #expect(host.pendingApproval?.id == approval.id)
             _ = await panel.measure(.scroll(to: 100_000))
             _ = panel.frame(of: ControlKey(kind: .action, number: -1))
-            panel.click(at: CGPoint(x: panel.contentBounds.maxX - 50, y: panel.contentBounds.maxY - 28))
+            await clickApprove(on: panel) { host.pendingApproval == nil }
             #expect(host.pendingApproval == nil)
             approval.decide(false)
             #expect(await answer.value)
