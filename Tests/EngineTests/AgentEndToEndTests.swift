@@ -283,19 +283,17 @@ extension OneAtATimeOnTheMainActor {
         }
 
         @Test func aClickOnApproveCountsOnlyAfterTheRequestWasReadable() async throws {
-            let host = ShowcaseHost()
-            let answer = Task { await host.askForApproval(of: HostCall(name: "pay", payload: Data(#"{"amount": 5}"#.utf8))) }
-            while host.pendingApproval == nil { await Task.yield() }
-            let approval = try #require(host.pendingApproval)
+            var decisions: [Bool] = []
+            let call = HostCall(name: "pay", payload: Data(#"{"amount": 5}"#.utf8))
+            let approval = PendingApproval(id: UUID(), title: "Pays", call: call, readingTime: .seconds(4)) { decisions.append($0) }
             let panel = LiveSnapshot(ApprovalPanel(approval: approval), locate: { _, _ in nil })
             let approve = CGPoint(x: panel.contentBounds.maxX - 50, y: panel.contentBounds.maxY - 28)
             panel.click(at: approve)
             #expect(ContinuousClock.now < approval.canBeApprovedAt)
-            #expect(host.pendingApproval?.id == approval.id)
+            #expect(decisions.isEmpty)
             try await Task.sleep(until: approval.canBeApprovedAt + .milliseconds(200), clock: .continuous)
             panel.click(at: approve)
-            #expect(host.pendingApproval == nil)
-            #expect(await answer.value)
+            #expect(decisions == [true])
             panel.finish()
         }
 

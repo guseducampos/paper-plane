@@ -8,16 +8,21 @@ struct PendingApproval: Identifiable {
     let shownAt = ContinuousClock.now
     let title: String
     let call: HostCall
+    private let readingTime: Duration
     let decide: @MainActor (Bool) -> Void
 
-    init(id: UUID, title: String, call: HostCall, decide: @escaping @MainActor (Bool) -> Void) {
+    init(
+        id: UUID, title: String, call: HostCall, readingTime: Duration = Self.readingTime,
+        decide: @escaping @MainActor (Bool) -> Void
+    ) {
         self.id = id
         self.title = title
         self.call = call
+        self.readingTime = readingTime
         self.decide = decide
     }
 
-    var canBeApprovedAt: ContinuousClock.Instant { shownAt + Self.readingTime }
+    var canBeApprovedAt: ContinuousClock.Instant { shownAt + readingTime }
 
     @MainActor
     func approve(at time: ContinuousClock.Instant = .now) {
