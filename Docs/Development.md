@@ -48,7 +48,7 @@ Compare with the [benchmark baselines](../Benchmarks/Benchmarks.md). Debug UI te
 
 [Checks](../.github/workflows/checks.yml) runs on every push to `main` on GitHub's standard `xcode-27` machine, which is free for public repositories. Do not add a self-hosted runner while the repository is public, since a pull request could run its code there.
 
-GitHub cancels a job that gets no machine within 15 minutes, with "The job was not acquired by Runner of type hosted even after multiple attempts". This is a [known shortage of its macOS machines](https://github.com/actions/runner-images/issues/15291), not a failed check. [Retry checks](../.github/workflows/retry-checks.yml) starts such a run again, up to 10 attempts in all. It leaves a job that ended for any other reason alone, and an older run too, because starting that again would cancel the newer one.
+GitHub cancels a job that waits about 15 minutes without getting a machine, with "The job was not acquired by Runner of type hosted even after multiple attempts". This is a [known shortage of its macOS machines](https://github.com/actions/runner-images/issues/15291), not a failed check. [Retry checks](../.github/workflows/retry-checks.yml) starts such a run again, up to 10 attempts in all. It leaves a job that ended for any other reason alone, and an older run too, because starting that again would cancel the newer one. It checks for a newer run just before it starts one, so a push in that same second can still be cancelled and then needs a restart by hand.
 
 ## iOS simulator
 

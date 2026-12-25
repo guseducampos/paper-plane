@@ -43,9 +43,9 @@ jobs:
           done
 
           newest=$(gh api -X GET "repos/$GH_REPO/actions/workflows/$WORKFLOW_ID/runs" \
-            -f branch="$BRANCH" -F per_page=1 --jq '.workflow_runs[0].id')
-          if [ "$newest" != "$RUN_ID" ]; then
-            echo "Run $newest is newer, and starting this one again would cancel it."
+            -f branch="$BRANCH" -F per_page=1 --jq '.workflow_runs[0] | "\(.id) \(.run_attempt) \(.status)"')
+          if [ "$newest" != "$RUN_ID $ATTEMPT completed" ]; then
+            echo "The newest run is now '$newest', and starting this one again could cancel it."
             exit 0
           fi
 
