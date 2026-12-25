@@ -3027,6 +3027,15 @@ private let deepChartBodies = [
     "Chart { \(nestedChartBranches(60)) }",
     "Chart { PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2)) }.chartYAxis { AxisMarks(values: .automatic(desiredCount: 100)) { _ in AxisGridLine(); AxisTick(); AxisValueLabel() } }",
     "Chart { PointMark(x: .value(\"a\", 1e9), y: .value(\"b\", -1e9)) }.chartXAxis { AxisMarks(position: .top, values: .automatic(desiredCount: 0)) { _ in AxisValueLabel() } }",
+    "Chart { PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2)) }.chartXAxis { AxisMarks(values: [-1e9, 0.5, 1e9]) }.chartYAxis { AxisMarks(values: [-1_000_000_000, 1_000_000_000]) }",
+    "Chart { PointMark(x: .value(\"a\", Date.distantPast), y: .value(\"b\", \"c\")) }.chartXAxis { AxisMarks(values: [Date.distantPast, Date.distantFuture]) }.chartYAxis { AxisMarks(values: [\"\", \"c\", \"c\"]) }",
+    "Chart { PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2)) }.chartXAxis { AxisMarks(values: [\"Mon\"]) }",
+    "Chart { PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2)) }.chartXAxis { AxisMarks(values: [Date.distantPast]) { _ in AxisValueLabel(format: .dateTime.month()) } }",
+    "Chart { PointMark(x: .value(\"a\", \"Mon\"), y: .value(\"b\", 2)) }.chartXAxis { AxisMarks(values: [1, 2.5]) }",
+    "Chart { PointMark(x: .value(\"a\", \"Mon\"), y: .value(\"b\", 2)) }.chartXAxis { AxisMarks(values: [Date.distantFuture]) }",
+    "Chart { PointMark(x: .value(\"a\", Date.distantPast), y: .value(\"b\", 2)) }.chartXAxis { AxisMarks(values: [\"Mon\"]) }",
+    "Chart { PointMark(x: .value(\"a\", Date.distantPast), y: .value(\"b\", 2)) }.chartXAxis { AxisMarks(values: [1]) { _ in } }",
+    "Chart { PointMark(x: .value(\"a\", 1), y: .value(\"b\", 2)) }.chartXAxis { AxisMarks(values: [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000, 14000, 15000, 16000, 17000, 18000, 19000, 20000, 21000, 22000, 23000, 24000, 25000, 26000, 27000, 28000, 29000, 30000, 31000, 32000, 33000, 34000, 35000, 36000, 37000, 38000, 39000, 40000, 41000, 42000, 43000, 44000, 45000, 46000, 47000, 48000, 49000, 50000, 51000, 52000, 53000, 54000, 55000, 56000, 57000, 58000, 59000, 60000, 61000, 62000, 63000, 64000, 65000, 66000, 67000, 68000, 69000, 70000, 71000, 72000, 73000, 74000, 75000, 76000, 77000, 78000, 79000, 80000, 81000, 82000, 83000, 84000, 85000, 86000, 87000, 88000, 89000, 90000, 91000, 92000, 93000, 94000, 95000, 96000, 97000, 98000, 99000]) }",
     "Chart { \(nestedMasks(60)) }",
 ]
 

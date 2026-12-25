@@ -52,6 +52,17 @@ func aPlottedDateBeyondTheLimitTraps(date: String) {
     #expect(domainTrap == (date.contains("nan") ? .invalidRange : .invalidViewArgument))
 }
 
+@Test("A listed axis value beyond the number or date limit stops the program before it reaches Charts", arguments: [
+    "[0, start.timeIntervalSince1970 / 0]", "[0, 1 / start.timeIntervalSince1970]", "[start.timeIntervalSince1970 + 2e9]",
+    "[Int(start.timeIntervalSince1970) - 2_000_000_000, 0]", "[start, Date(timeIntervalSince1970: 1e13)]",
+])
+func aListedAxisValueBeyondTheLimitTraps(values: String) {
+    for axis in ["chartXAxis", "chartYAxis"] {
+        #expect(trapCause(chartSource(plotting: "start", domain: ".\(axis) { AxisMarks(values: \(values)) }")) == .invalidViewArgument)
+        #expect(trapCause(chartSource(plotting: "start", domain: ".\(axis) { AxisMarks(values: [start]) }")) == nil)
+    }
+}
+
 @Test("Plotted dates at the ends of the date limit draw", arguments: [
     "Date(timeIntervalSinceReferenceDate: 1e12)", "Date(timeIntervalSinceReferenceDate: -1e12)", "Date.distantPast", "Date.distantFuture",
 ])

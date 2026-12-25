@@ -197,9 +197,44 @@ private func axisMarkValues(_ node: ViewNode) -> AxisMarkValues {
     }
 }
 
+private let firstListedAxisValue = 9
+
+@AxisMarkBuilder
+private func axisMarkParts(_ parts: Int, dateCodes: [Int]) -> some AxisMark {
+    if parts & 0b0001 != 0 { AxisGridLine() }
+    if parts & 0b0010 != 0 { AxisTick() }
+    if parts & 0b0100 != 0 {
+        if dateCodes.isEmpty {
+            AxisValueLabel()
+        } else {
+            AxisValueLabel(format: dateFieldFormatStyle(dateCodes))
+        }
+    }
+}
+
+@MainActor
+private func listedAxisMarks<Value: Plottable>(_ node: ViewNode, _ base: AnyView, _ values: [Value]) -> AnyView {
+    let position = axisMarkPosition(node.int(2) ?? 0)
+    let parts = node.int(4) ?? 0
+    let dateCodes = node.integers(8) ?? []
+    func apply<Marks: AxisContent>(_ marks: Marks) -> AnyView {
+        node.int(1) == 1 ? AnyView(base.chartYAxis { marks }) : AnyView(base.chartXAxis { marks })
+    }
+    guard parts != 0 else { return apply(AxisMarks(position: position, values: values)) }
+    return apply(AxisMarks(position: position, values: values) { _ in axisMarkParts(parts, dateCodes: dateCodes) })
+}
+
 @MainActor
 func axisMarks(_ node: ViewNode, _ tokens: RenderContext) -> AnyView {
     let base = renderView(node.view(0), tokens)
+    let listed = firstListedAxisValue..<max(firstListedAxisValue, node.arguments.count)
+    switch node.int(5) ?? 0 {
+    case 4: return listedAxisMarks(node, base, listed.compactMap { node.int($0) })
+    case 5: return listedAxisMarks(node, base, listed.compactMap { node.double($0) })
+    case 6: return listedAxisMarks(node, base, listed.compactMap { node.string($0) })
+    case 7: return listedAxisMarks(node, base, listed.compactMap { node.double($0).map(Date.init(timeIntervalSinceReferenceDate:)) })
+    default: break
+    }
     let vertical = node.int(1) == 1
     let position = axisMarkPosition(node.int(2) ?? 0)
     let values = axisMarkValues(node)

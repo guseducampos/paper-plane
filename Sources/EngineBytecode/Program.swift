@@ -262,7 +262,7 @@ public struct ViewLayout: Sendable, Hashable {
         self.position = position
         let checksEvery = api >= 0 || api == plottableViewAPI || api == closedRangeViewAPI
             || api == axisViewAPI || api == shapeTransformViewAPI || api == strokeStyleViewAPI
-            || api == metalShaderViewAPI
+            || api == metalShaderViewAPI || api == axisMarksViewAPI
         let checksBadge = api == tabItemViewAPI
         var raw = 0
         var refs = 0

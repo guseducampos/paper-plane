@@ -11284,5 +11284,35 @@
     "code": "unsupportedType",
     "line": 6,
     "swiftcAccepts": false
+  },
+  {
+    "file": "chart-axis-marks-with-a-stored-list.swift",
+    "code": "unsupportedMember",
+    "line": 12,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-axis-marks-with-a-list-of-booleans.swift",
+    "code": "unsupportedType",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-axis-marks-with-too-many-values.swift",
+    "code": "unsupportedMember",
+    "line": 10,
+    "swiftcAccepts": true
+  },
+  {
+    "file": "chart-axis-marks-with-a-list-of-implicit-dates.swift",
+    "code": "ambiguous",
+    "line": 10,
+    "swiftcAccepts": false
+  },
+  {
+    "file": "chart-axis-marks-with-a-value-beyond-the-limit.swift",
+    "code": "wrongArguments",
+    "line": 10,
+    "swiftcAccepts": true
   }
 ]

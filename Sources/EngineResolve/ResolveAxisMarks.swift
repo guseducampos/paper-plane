@@ -9,12 +9,14 @@ let axisMarkPositions = ["automatic", "leading", "trailing", "top", "bottom"]
 let axisMarkPartNames = ["AxisGridLine", "AxisTick", "AxisValueLabel"]
 let automaticAxisMarkCount = -1
 let maximumAxisMarkCount = 100
+private var axisMarkListTypes: [(type: TypeRef, mode: Int)] { [(.int, 4), (.double, 5), (.string, 6), (.date, 7)] }
 
 private enum AxisMarkValuesSpec {
     case automatic(Int)
     case dateStride(unit: Int, count: Int)
     case intStride(Int)
     case doubleStride(Double)
+    case list([Expr], mode: Int)
 
     var mode: Int {
         switch self {
@@ -22,6 +24,7 @@ private enum AxisMarkValuesSpec {
         case .dateStride: 1
         case .intStride: 2
         case .doubleStride: 3
+        case .list(_, let mode): mode
         }
     }
 
@@ -29,7 +32,7 @@ private enum AxisMarkValuesSpec {
         switch self {
         case .automatic(let count): count
         case .dateStride(let unit, _): unit
-        case .intStride, .doubleStride: 0
+        case .intStride, .doubleStride, .list: 0
         }
     }
 
@@ -37,15 +40,20 @@ private enum AxisMarkValuesSpec {
         switch self {
         case .dateStride(_, let count): count
         case .intStride(let step): step
-        case .automatic, .doubleStride: 0
+        case .automatic, .doubleStride, .list: 0
         }
     }
 
     var strideDouble: Double {
         switch self {
         case .doubleStride(let step): step
-        case .automatic, .dateStride, .intStride: 0
+        case .automatic, .dateStride, .intStride, .list: 0
         }
+    }
+
+    var listed: [Expr] {
+        guard case .list(let values, _) = self else { return [] }
+        return values
     }
 }
 
@@ -78,7 +86,7 @@ extension Resolver {
             Expr(.floatLiteral(values.strideDouble), type: .double, position: at),
             formatArray,
         ]
-        return Expr(.view(api: axisMarksAPI, arguments: arguments), type: .view, position: at)
+        return Expr(.view(api: axisMarksAPI, arguments: arguments + values.listed), type: .view, position: at)
     }
 
     private func axisMarkPosition(_ marks: FunctionCallExprSyntax, name: String) throws -> Int {
@@ -114,12 +122,42 @@ extension Resolver {
            member.base == nil, member.declName.baseName.text == "stride", call.trailingClosure == nil, call.additionalTrailingClosures.isEmpty {
             return try axisStrideValues(call)
         }
+        if let list = value.as(ArrayExprSyntax.self), (1...maximumAxisMarkCount).contains(list.elements.count) {
+            return try axisListValues(list)
+        }
         throw failure(
             .unsupportedMember,
             at: position(of: value),
             item: "AxisMarks values \(text(of: value))",
-            alternative: "use .automatic, .automatic(desiredCount: 5), .stride(by: .month, count: 1), or .stride(by: 10)"
+            alternative: "use .automatic, .automatic(desiredCount: 5), .stride(by: .month, count: 1), .stride(by: 10), or a written list of 1 to \(maximumAxisMarkCount) values, such as [0, 50, 100]"
         )
+    }
+
+    private func axisListValues(_ list: ArrayExprSyntax) throws -> AxisMarkValuesSpec {
+        let firstVariable = solver.variableCount
+        let resolved = try expression(ExprSyntax(list))
+        guard case .arrayLiteral(let values) = resolved.kind, case .array(let element) = solver.shallow(resolved.type) else {
+            throw ResolveAbort()
+        }
+        if solver.isLiteralVariable(element) {
+            solver.applyLiteralDefaults(from: firstVariable)
+        }
+        let type = solver.shallow(element)
+        guard let match = axisMarkListTypes.first(where: { $0.type == type }) else {
+            if solver.isPoisoned(type) { throw ResolveAbort() }
+            throw failure(
+                .unsupportedType,
+                at: position(of: list),
+                item: "AxisMarks values of type \(solver.describe(type))",
+                alternative: "write a list of Int, Double, String or Date values that matches the axis, such as [0, 50, 100] or [\"Mon\", \"Fri\"]"
+            )
+        }
+        for (value, item) in zip(values, list.elements) {
+            if let number = literalNumber(value), !(abs(number) <= maximumViewNumber) {
+                throw failure(.wrongArguments, at: position(of: item.expression), item: "view number \(text(of: item.expression)) is beyond the limit of 1e9")
+            }
+        }
+        return .list(values, mode: match.mode)
     }
 
     private func axisStrideValues(_ call: FunctionCallExprSyntax) throws -> AxisMarkValuesSpec {
